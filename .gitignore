@@ -1,0 +1,13 @@
+node_modules
+dist/
+out/
+media/
+public/manim/
+public/rotoscope/
+__pycache__/
+*.pyc
+public/sfx/*.wav
+public/voiceover/*.wav
+CLAUDE.local.md
+.claude/settings.local.json
+*:Zone.Identifier

@@ -1,0 +1,36 @@
+{
+  "name": "instagram-video-maker",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "studio": "npx remotion studio src/index.ts",
+    "render": "npx remotion render src/index.ts",
+    "render:manim": "python3 scripts/render-manim.py",
+    "typecheck": "npx tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@remotion/captions": "4.0.428",
+    "@remotion/cli": "latest",
+    "@remotion/google-fonts": "latest",
+    "@remotion/light-leaks": "4.0.428",
+    "@remotion/lottie": "4.0.428",
+    "@remotion/media": "4.0.428",
+    "@remotion/media-utils": "4.0.428",
+    "@remotion/shapes": "4.0.428",
+    "@remotion/three": "4.0.428",
+    "@remotion/transitions": "latest",
+    "@types/three": "^0.187.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "remotion": "latest",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.5",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "~5.9.3"
+  }
+}

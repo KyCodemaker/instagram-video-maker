@@ -102,7 +102,7 @@ export const suit = (color: string, tieColor: string, elbows: [V3, V3], wrists: 
   }, silk));
   for (const y of [-4.5, -5.15]) {
     const btn = solid(new THREE.SphereGeometry(1, 24, 16), lacquer("#050505"));
-    btn.scale.set(0.085, 0.085, 0.03); btn.position.set(0.12, y, 0.86); g.add(btn);
+    btn.scale.set(0.085, 0.085, 0.03); btn.position.set(0.12, y, 0.8); g.add(btn);
   }
   return g;
 };

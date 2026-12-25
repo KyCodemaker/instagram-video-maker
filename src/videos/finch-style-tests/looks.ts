@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { cloth, concrete, glow, leather, lacquer, metal, paper, seeded, wood, matte } from "./materials";
 import { candle, clerk, contract, hand, lathe, mask, pen, solid, suit } from "./models";
 
-export type LookId = "lamplight" | "institution" | "candlelit" | "inkblot";
+export type LookId = "lamplight" | "institution" | "candlelit" | "inkblot" | "island-giant" | "island-palm";
 /** A light whose position is jittered per sample, which is what gives real soft-edged shadows. */
 export type AreaLight = { light: THREE.SpotLight; at: THREE.Vector3; size: number };
 export type Look = {
@@ -12,7 +12,7 @@ export type Look = {
 };
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-const spot = (scene: THREE.Scene, color: string, power: number, at: THREE.Vector3, to: THREE.Vector3, angle: number, size: number, pen = 0.6, map = 2048): AreaLight => {
+export const spot = (scene: THREE.Scene, color: string, power: number, at: THREE.Vector3, to: THREE.Vector3, angle: number, size: number, pen = 0.6, map = 2048): AreaLight => {
   const light = new THREE.SpotLight(color, power, 0, angle, pen, 2);
   light.position.copy(at); light.target.position.copy(to);
   light.castShadow = true; light.shadow.mapSize.set(map, map); light.shadow.bias = -0.00004; light.shadow.normalBias = 0.012;
@@ -20,7 +20,7 @@ const spot = (scene: THREE.Scene, color: string, power: number, at: THREE.Vector
   scene.add(light, light.target);
   return { light, at, size };
 };
-const base = (bg: string, fog: number, fov: number, pos: THREE.Vector3, target: THREE.Vector3, dome: string, domeK: number) => {
+export const base = (bg: string, fog: number, fov: number, pos: THREE.Vector3, target: THREE.Vector3, dome: string, domeK: number) => {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(bg); scene.fog = new THREE.FogExp2(bg, fog);
   const camera = new THREE.PerspectiveCamera(fov, 1080 / 1920, 0.05, 200);
@@ -31,11 +31,11 @@ const base = (bg: string, fog: number, fov: number, pos: THREE.Vector3, target: 
   scene.add(d, d.target);
   return { scene, camera, target, dome: d };
 };
-const place = <T extends THREE.Object3D>(o: T, p: THREE.Vector3, r: [number, number, number] = [0, 0, 0], s = 1) => {
+export const place = <T extends THREE.Object3D>(o: T, p: THREE.Vector3, r: [number, number, number] = [0, 0, 0], s = 1) => {
   o.position.copy(p); o.rotation.set(...r); o.scale.multiplyScalar(s); return o;
 };
 /** Light you can see in the air: a soft cone that fades with distance and toward its edges. */
-const beam = (from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, color: string, k: number) => {
+export const beam = (from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, color: string, k: number) => {
   const len = from.distanceTo(to);
   const g = new THREE.CylinderGeometry(r0, r1, len, 64, 1, true);
   const m = new THREE.ShaderMaterial({
@@ -49,7 +49,7 @@ const beam = (from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, co
   o.quaternion.setFromUnitVectors(v(0, 1, 0), from.clone().sub(to).normalize());
   return o;
 };
-const dust = (n: number, c: THREE.Vector3, s: THREE.Vector3, color: string, size: number) => {
+export const dust = (n: number, c: THREE.Vector3, s: THREE.Vector3, color: string, size: number) => {
   const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 5), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55 }), n);
   const t = new THREE.Matrix4();
   for (let i = 0; i < n; i++) {
@@ -238,4 +238,4 @@ const inkblot = (): Look => {
     exposure: 1.0, bloom: 0.15, saturation: 0, tint: [1, 1, 1], shadowTint: [0.003, 0.003, 0.004], keepRed: 1, grain: 0.075, vignette: 0.45,
   };
 };
-export const LOOKS: Record<LookId, () => Look> = { lamplight, institution, candlelit, inkblot };
+export const OFFICE_LOOKS = { lamplight, institution, candlelit, inkblot };

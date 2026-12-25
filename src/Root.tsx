@@ -1,10 +1,11 @@
-import { Composition, Folder } from "remotion";
+import { Composition, Folder, Still } from "remotion";
 import { FPS, HEIGHT, WIDTH } from "./constants";
 import { withLayoutProbe } from "./shared/components/LayoutProbe";
 import {
   StarterReel,
   STARTER_REEL_DURATION,
 } from "./videos/starter-reel";
+import { StyleStill } from "./videos/finch-style-tests";
 
 // Register new compositions inside the "Instagram" folder.
 // Wrap every composition with withLayoutProbe so scripts/audit-frames.mjs can measure it.
@@ -19,6 +20,18 @@ export const RemotionRoot = () => {
         width={WIDTH}
         height={HEIGHT}
       />
+      <Folder name="Finch-style-tests">
+        {(["lamplight", "institution", "candlelit", "inkblot"] as const).map((look) => (
+          <Still
+            key={look}
+            id={`Finch-${look}`}
+            component={withLayoutProbe(StyleStill)}
+            width={WIDTH}
+            height={HEIGHT}
+            defaultProps={{ look, samples: 64, scale: 1 }}
+          />
+        ))}
+      </Folder>
     </Folder>
   );
 };

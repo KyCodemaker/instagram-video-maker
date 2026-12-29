@@ -99,54 +99,102 @@ const wishLight = (folded: number[], seed: number) => {
   return g;
 };
 
-/** The mask: a baboon's face, cut off, dried and stitched on. Almost a man's. */
-const maskFace = () => {
+/** Hair that grows out of a surface: each strand is rooted on a mesh point and combed by `comb`. Neighbours lean together, so it clumps. */
+const grow = (geo: THREE.BufferGeometry, n: number, seed: number, w: number, comb: (p: THREE.Vector3, nrm: THREE.Vector3, r: number) => { dir: THREE.Vector3; len: number; tone?: number } | null) => {
+  const lock = new THREE.ConeGeometry(w, 1, 3, 6), lp = lock.attributes.position; lock.translate(0, 0.48, 0);
+  for (let i = 0; i < lp.count; i++) lp.setZ(i, lp.getZ(i) - lp.getY(i) ** 2 * 0.2);
+  lock.computeVertexNormals();
+  const P = geo.attributes.position, M = geo.attributes.normal, out: Inst[] = [], up = v(0, 1, 0);
+  for (let i = 0; i < n; i++) {
+    const j = Math.floor(seeded(i, 1, seed) * P.count), p = new THREE.Vector3().fromBufferAttribute(P, j), nrm = new THREE.Vector3().fromBufferAttribute(M, j), h = comb(p, nrm, seeded(i, 2, seed)); if (!h) continue;
+    const c = 5, dir = h.dir.normalize().add(v(n3(p.x * c, p.y * c, p.z * c) - 0.5, n3(p.x * c + 9, p.y * c, p.z * c) - 0.5, n3(p.x * c, p.y * c + 9, p.z * c) - 0.5).multiplyScalar(0.9)).add(v(seeded(i, 3, seed) - 0.5, seeded(i, 4, seed) - 0.5, seeded(i, 5, seed) - 0.5).multiplyScalar(0.28)).normalize();
+    const t = seeded(i, 6, seed) * 0.6 + 0.4 * n3(p.x * 3, p.y * 3, p.z * 3 + 5), l = h.len * (0.7 + 0.6 * seeded(i, 7, seed));
+    out.push({ m: new THREE.Matrix4().compose(p.addScaledVector(nrm, -0.01), new THREE.Quaternion().setFromUnitVectors(up, dir), v(0.7 + 0.6 * h.len, l, 0.7 + 0.6 * h.len)), c: new THREE.Color().setHSL(0.06 + t * 0.02, 0.3, (0.012 + t * t * 0.11) * (h.tone ?? 1)) });
+  }
+  return many(lock, matte("#ffffff", 0.7), out);
+};
+
+/** His head: a living monkey. Flat nose, broad short muzzle, close-set forward eyes; the only human things are the ears and front teeth. */
+const monkeyHead = (eye: number, dense: number) => {
   const g = new THREE.Group();
-  const lipY = (ax: number, z: number) => -0.5 + 0.16 * c01((ax - 0.12) * 2.4) - (z - 0.9) * 0.16;
+  const lip = (ax: number) => -0.47 - 0.42 * ax * ax, gape = (ax: number) => 0.112 * Math.sqrt(c01(1 - (ax / 0.43) ** 2));
+  const curl = (ax: number) => 1.05 + 0.75 * Math.exp(-(((ax - 0.25) / 0.09) ** 2)); // the lip hitched up off the fangs
+  const mouth = (ax: number, y: number) => { const u = y - lip(ax); return u > 0 ? u - gape(ax) * curl(ax) : -u - gape(ax); };
+  const ey = (x: number) => (x > 0 ? 0.118 : 0.14); // one eye sits a little low
   const sdf: SDF.SdfFn = (x, y, z) => {
     const ax = Math.abs(x);
-    let d = ell(x, y, z, [0, 0.32, -0.12], [0.72, 0.76, 0.8]);
-    d = smin(d, cap(ax, y, z, [0.04, 0.3, 0.68], [0.5, 0.33, 0.44], 0.125, 0.12), 0.1); // one hard shelf of brow
-    d = smin(d, cap(x, y, z, [0, 0.0, 0.52], [0, -0.33, 1.12], 0.29, 0.25), 0.16); // the long muzzle
-    d = smin(d, cap(ax, y, z, [0.135, 0.1, 0.78], [0.175, -0.2, 1.24], 0.085, 0.1), 0.06); // ridges down each side of the nose
-    d = smin(d, cap(x, y, z, [0, 0.16, 0.74], [0, -0.2, 1.36], 0.07, 0.1), 0.06);
-    d = smin(d, ell(x, y, z, [0, -0.235, 1.37], [0.15, 0.09, 0.09]), 0.05);
-    d = smin(d, cap(ax, y, z, [0.5, 0.06, 0.4], [0.36, -0.1, 0.66], 0.1, 0.09), 0.1); // cheekbones, too human
-    d = smin(d, cap(x, y, z, [0, -0.62, 0.3], [0, -0.79, 0.98], 0.32, 0.2), 0.12); // slack jaw
-    d = smax(d, -ell(ax, y, z, [0.5, -0.32, 0.72], [0.17, 0.26, 0.3]), 0.12); // starved cheeks
-    d = smax(d, -ell(ax, y, z, [0.205, 0.135, 0.86], [0.112, 0.074 - (ax - 0.2) * 0.12, 0.24]), 0.035);
-    d = smax(d, -cap(ax, y, z, [0.052, -0.26, 1.5], [0.095, -0.2, 1.36], 0.034, 0.028), 0.025);
-    d = smax(d, -Math.max(Math.abs(y - lipY(ax, z) + 0.035) - 0.082 * c01(1.15 - ax * 2.2), 0.5 - z, ax - 0.46), 0.03); // the grin
-    for (let k = 0; k < 4; k++) d += 0.011 * Math.exp(-(((y - 0.0 + k * 0.085 - (ax - 0.2) * 0.55) / 0.016) ** 2)) * c01((ax - 0.13) * 14) * c01((0.36 - ax) * 9) * c01((z - 0.7) * 5); // furrows
-    d += 0.012 * Math.sin(y * 44 + 3 * Math.sin(x * 5)) * c01((y - 0.42) * 6) * c01((0.8 - y) * 5) * c01(z * 3);
-    d = smax(d, -(Math.hypot(x - 0.035 * Math.sin(y * 11), z - 0.78 + (y - 0.35) ** 2 * 0.6) - 0.02 + (y < 0.4 || y > 1 ? 1 : 0)), 0.02);
-    return d + 0.02 * (n3(x * 9, y * 9, z * 9) - 0.5) + 0.01 * (n3(x * 26, y * 26, z * 26) - 0.5);
+    let d = ell(x, y, z, [0, 0.3, -0.15], [0.76, 0.68, 0.78]);
+    d = smin(d, ell(x, y, z, [0, 0.0, 0.26], [0.6, 0.52, 0.42]), 0.12);
+    d = smin(d, cap(ax, y, z, [0.05, 0.262, 0.68], [0.48, 0.37, 0.42], 0.125, 0.12), 0.07); // heavy brow
+    d = smin(d, ell(ax, y, z, [0.43, -0.1, 0.42], [0.23, 0.25, 0.23]), 0.1); // full cheeks
+    d = smin(d, ell(x, y, z, [0, -0.35, 0.5], [0.51, 0.35, 0.47]), 0.1); // broad, short muzzle
+    d = smin(d, ell(x, y, z, [0, -0.74, 0.4], [0.44, 0.24, 0.43]), 0.1); // jaw
+    d = smin(d, cap(x, y, z, [0, 0.22, 0.62], [0, 0.0, 0.74], 0.07, 0.085), 0.07);
+    d = smin(d, ell(ax, y, z, [0.09, -0.06, 0.85], [0.1, 0.07, 0.09]), 0.05); // flat, wide nose
+    d = smax(d, -cap(ax, y, z, [0.05, -0.085, 0.98], [0.125, -0.05, 0.92], 0.036, 0.028), 0.02);
+    d = smin(d, smax(ell(ax, y, z, [0.79, 0.12, -0.02], [0.13, 0.21, 0.16]), -ell(ax, y, z, [0.83, 0.12, 0.13], [0.07, 0.13, 0.1]), 0.03), 0.04); // ears
+    // eyes: socket, then lids closed down to a slit
+    const e = ey(x);
+    d = smax(d, -ell(ax, y, z, [0.2, e, 0.8], [0.125, 0.085, 0.19]), 0.05);
+    d = smin(d, smax(ell(ax, y, z, [0.2, e, 0.565], [0.115, 0.105, 0.105]), -ell(ax, y - 0.16 * (ax - 0.2), z, [0.2, e - 0.006, 0.7], [0.078, 0.036, 0.16]), 0.012), 0.03);
+    // the grin, with a rolled lip round it
+    const m = mouth(ax, y), front = c01((z - 0.42) * 6);
+    d -= 0.03 * Math.exp(-(((m - 0.035) / 0.035) ** 2)) * front * c01((0.47 - ax) * 9);
+    d = smax(d, -Math.max(m, 0.42 - z, ax - 0.43), 0.022);
+    // creases: snarl beside the nose, bags under the eyes, brow furrows
+    for (let k = 0; k < 4; k++) d += 0.013 * Math.exp(-(((y + 0.02 + k * 0.062 + (ax - 0.16) * 0.75) / 0.013) ** 2)) * c01((ax - 0.13) * 14) * c01((0.42 - ax) * 8) * c01((z - 0.55) * 6);
+    for (let k = 0; k < 3; k++) d += 0.011 * Math.exp(-(((Math.hypot((ax - 0.2) * 0.85, y - e) - 0.125 - k * 0.036) / 0.01) ** 2)) * c01((e - 0.02 - y) * 16) * c01((z - 0.4) * 5);
+    d += 0.004 * Math.sin(y * 62 + 2.4 * Math.sin(x * 7)) * c01((y - 0.36) * 14) * c01((0.6 - y) * 9) * c01(z * 3);
+    d += 0.012 * Math.exp(-(((x + 0.3 + (y - 0.1) * 0.35) / 0.016) ** 2)) * c01((y + 0.3) * 6) * c01((0.5 - y) * 6) * c01((z - 0.3) * 4); // an old scar
+    return d + 0.016 * (n3(x * 9, y * 9, z * 9) - 0.5) + 0.009 * (n3(x * 30, y * 30, z * 30) - 0.5);
   };
-  const geo = SDF.buildSurfaceNetsGeometry({ boundsMin: [-0.95, -1.15, -0.95], boundsMax: [0.95, 1.15, 1.6], dims: [103, 125, 138], sdf, smoothPasses: 1, uvFn: (x, y, z, nx, ny) => (Math.abs(nx) > 0.6 ? [z * 2, y * 2] : Math.abs(ny) > 0.7 ? [x * 2, z * 2] : [x * 2, y * 2]) }), p = geo.attributes.position, c = new Float32Array(p.count * 3);
-  const ash = new THREE.Color("#4d4442"), blood = new THREE.Color("#5a0f0c"), pale = new THREE.Color("#8b7a70"), dark = new THREE.Color("#120b0a"), o = new THREE.Color();
+  /** 0 on bare skin, 1 where the coat is full. */
+  const coat = (x: number, y: number, z: number) => {
+    const ax = Math.abs(x); if (ax > 0.78 && Math.abs(y - 0.12) < 0.2 && z > -0.12) return 0;
+    if (z < 0.05) return 1;
+    return c01((Math.hypot(x / 0.54, (y + 0.2) / (y > -0.2 ? 0.535 : 0.56)) - 0.96 + 0.16 * (n3(x * 9, y * 9, z * 9) - 0.5)) * 4);
+  };
+  const geo = net([-1.05, -1.12, -1.05], [1.05, 1.12, 1.12], 0.0165, sdf), p = geo.attributes.position, c = new Float32Array(p.count * 3), o = new THREE.Color();
+  const skin = new THREE.Color("#2b211e"), pale = new THREE.Color("#4f3a32"), raw = new THREE.Color("#4a0f0c"), dark = new THREE.Color("#0d0605"), root = new THREE.Color("#140c08");
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = Math.abs(x), k = n3(x * 6, y * 6, z * 6), inMouth = c01(1 - Math.abs(y - lipY(ax, z) + 0.035) / 0.1) * c01((z - 0.55) * 4);
-    o.copy(ash).lerp(pale, c01((ax - 0.1) * 9) * c01((0.34 - ax) * 8) * c01((z - 0.7) * 4) * 0.8);
-    o.lerp(blood, c01(1.25 - ax * 8.5 + (k - 0.5)) * c01((z - 0.72) * 5) * c01((y + 0.42) * 6) * 0.9).lerp(blood, c01((Math.abs(y + 0.44) < 0.16 ? 0.4 : 0) * c01((z - 0.8) * 3)));
-    o.lerp(dark, Math.max(inMouth * 0.92, c01(1.5 - Math.hypot((ax - 0.205) / 0.16, (y - 0.13) / 0.12)) * 0.85)).multiplyScalar(0.55 + 0.8 * k); c.set([o.r, o.g, o.b], i * 3);
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = Math.abs(x), k = n3(x * 7, y * 7, z * 7), ed = Math.hypot((ax - 0.2) / 0.17, (y - 0.13) / 0.13), m = mouth(ax, y);
+    o.copy(skin).lerp(pale, c01((z - 0.5) * 3) * c01((-0.08 - y) * 5) * (0.35 + 0.6 * k));
+    o.lerp(dark, c01(1.75 - ed) * 0.8 * c01(z * 3)).lerp(raw, c01(1 - Math.abs(ed - 0.55) * 3) * 0.7 * c01(z * 3)).lerp(raw, c01(1.3 - Math.hypot(x / 0.17, (y + 0.03) / 0.16)) * c01((z - 0.7) * 6) * 0.6).lerp(raw, c01(1 - Math.abs(m - 0.02) / 0.05) * c01((z - 0.5) * 5) * c01((0.46 - ax) * 9) * 0.7);
+    o.lerp(dark, Math.max(c01(-m * 40 - 0.1) * c01((z - 0.3) * 6) * c01((0.45 - ax) * 20), c01(1.25 - Math.hypot((ax - 0.075) / 0.05, (y + 0.07) / 0.035)) * c01((z - 0.75) * 9)));
+    o.lerp(root, coat(x, y, z) * 0.95).multiplyScalar(0.6 + 0.75 * k); c.set([o.r, o.g, o.b], i * 3);
   }
-  geo.setAttribute("color", new THREE.BufferAttribute(c, 3)); const m = leather("#ffffff", 0.52); m.vertexColors = true; m.bumpScale = 1.4; g.add(solid(geo, m));
-  // teeth: a person's front teeth between a baboon's fangs
-  const ivory = matte("#6f5a3a", 0.5); ivory.clearcoat = 0.25;
-  const arc = (t: number, up: number): V3 => { const x = t * 0.235, z = 1.26 - 1.9 * x * x - 0.05 * (up < 0 ? 2.6 : 0); return [x, lipY(Math.abs(x), z) + (up > 0 ? 0.03 : -0.105), z]; };
-  for (const up of [1, -1]) for (let i = -3; i <= 3; i++) {
-    const q = arc(i / 3.6, up), w = Math.abs(i) < 2 ? 0.029 : 0.024;
-    const t = solid(net([-0.06, -0.08, -0.05], [0.06, 0.08, 0.05], 0.007, (x, y, z) => SDF.sdRoundBox(x, y, z, 0, 0, 0, w * 0.6, 0.032, 0.006, 0.014)), ivory);
-    g.add(place(t, v(...q), [0, -i * 0.13, (seeded(i + 5, up + 2, 7) - 0.5) * 0.34], 0.82 + 0.3 * seeded(i + 5, up + 2, 8)));
+  geo.setAttribute("color", new THREE.BufferAttribute(c, 3)); const m = leather("#ffffff", 0.5); m.vertexColors = true; m.bumpScale = 1.3; g.add(solid(geo, m));
+  // eyes: wet and black, a small ember for an iris
+  const wet = matte("#050202", 0.12); wet.clearcoat = 1;
+  const ec = document.createElement("canvas"); ec.width = ec.height = 256; const ex = ec.getContext("2d")!, eg = ex.createRadialGradient(128, 128, 0, 128, 128, 128);
+  ([[0, "#fff0b0"], [0.09, "#ffb040"], [0.2, "#ff4a0a"], [0.36, "#8a0e02"], [0.62, "#1c0200"], [1, "#000000"]] as const).forEach(([t, k]) => eg.addColorStop(t, k)); ex.fillStyle = eg; ex.fillRect(0, 0, 256, 256);
+  const em = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ec), color: new THREE.Color(eye, eye, eye), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }); em.map!.colorSpace = THREE.SRGBColorSpace;
+  for (const s of [-1, 1]) {
+    g.add(place(solid(new THREE.SphereGeometry(0.088, 32, 24), wet), v(s * 0.2, ey(s), 0.565)));
+    g.add(place(new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.12), em), v(s * 0.196, ey(s) - 0.004, 0.672)));
   }
-  for (const s of [-1, 1]) for (const [y0, l, z, x] of [[0.05, 0.36, 1.12, 0.222], [-0.12, -0.2, 1.06, 0.2]]) {
-    const y = lipY(x, z) + y0; g.add(solid(net([s * x - 0.09, y - 0.42, z - 0.12], [s * x + 0.09, y + 0.28, z + 0.16], 0.0095, (X, Y, Z) => smin(cap(X, Y, Z, [s * x, y, z], [s * (x + 0.012), y - l * 0.55, z + 0.035], 0.037, 0.025), cap(X, Y, Z, [s * (x + 0.012), y - l * 0.55, z + 0.035], [s * (x + 0.005), y - l, z + 0.0], 0.025, 0.004), 0.01)), ivory));
+  // gums, then a person's front teeth between an ape's fangs
+  const ivory = matte("#ffffff", 0.45), gum = matte("#4a1512", 0.35); ivory.vertexColors = true; ivory.clearcoat = 0.3; gum.clearcoat = 0.6;
+  const at = (t: number, dy: number, r = 1): THREE.Vector3 => { const x = 0.385 * r * Math.sin(t); return v(x, lip(Math.abs(x)) + dy, 0.47 + 0.42 * r * Math.cos(t)); };
+  for (const up of [1, -1]) {
+    g.add(solid(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 15 }, (_, i) => { const t = -1.15 + (i / 14) * 2.3; return at(t, up > 0 ? gape(0.385 * Math.abs(Math.sin(t))) * curl(0.385 * Math.abs(Math.sin(t))) - 0.012 : -gape(0.385 * Math.abs(Math.sin(t))) - 0.035, 0.93); })), 60, 0.045, 10), gum));
+    for (let i = -5; i <= 5; i++) {
+      const t = i * 0.205, fang = Math.abs(i) === 3, r = seeded(i + 7, up + 2, 7), q = at(t, 0), hgt = gape(Math.abs(q.x)), w = fang ? 0.043 : Math.abs(i) < 2 ? 0.043 : 0.035, l = fang ? (up > 0 ? 0.36 : 0.24) : hgt * (up > 0 ? 1.16 : 0.92) * (0.8 + 0.3 * seeded(i + 7, up + 2, 9));
+      const T = net([-0.07, -0.42, -0.07], [0.07, 0.05, 0.07], 0.009, (x, y, z) => 0.004 * (n3(x * 45 + i * 7, y * 30, z * 45) - 0.5) + (fang ? smin(cap(x, y, z, [0, 0.01, 0], [0, -l * 0.5, 0.018], w, w * 0.8), cap(x, y, z, [0, -l * 0.5, 0.018], [0, -l, 0.0], w * 0.8, 0.007), 0.01) : SDF.sdRoundBox(x, y, z, 0, -l / 2 + 0.01, 0, w * (0.62 + 1.1 * y), l / 2, 0.006, 0.016)));
+      const tp = T.attributes.position, tc = new Float32Array(tp.count * 3); for (let k = 0; k < tp.count; k++) { const f = c01(-tp.getY(k) / l), n = n3(tp.getX(k) * 40 + i * 5, tp.getY(k) * 14, up * 3 + 9); o.set("#24150b").lerp(pale, c01(f * 1.7) * 0.5).lerp(new THREE.Color("#85714c"), c01(f * 2.2 - 0.25) * (0.45 + 0.55 * n)); tc.set([o.r, o.g, o.b], k * 3); }
+      T.setAttribute("color", new THREE.BufferAttribute(tc, 3));
+      g.add(place(solid(T, ivory), q.add(v(0, up > 0 ? hgt * curl(Math.abs(q.x)) - 0.005 : -hgt - 0.012, fang ? 0.035 : 0)), [up > 0 ? 0.04 : -0.04, up > 0 ? t : -t, (up > 0 ? 0 : Math.PI) + (r - 0.5) * 0.2], 0.92 + 0.14 * r));
+    }
   }
-  // thread: up the brow and out from the corners of the mouth
-  const thread = matte("#0a0605", 0.7), touch = (x: number, y: number) => land(sdf, v(x, y, 2), v(0, 0, -1));
-  const stitch = (x: number, y: number, dx: number, dy: number) => { const a = touch(x - dx, y - dy), b = touch(x + dx, y + dy), m0 = touch(x, y); if (a && b && m0) g.add(solid(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, m0.add(v(0, 0, 0.022)), b]), 10, 0.0095, 6), thread)); };
-  for (let i = 0; i < 7; i++) stitch(0.035 * Math.sin((0.46 + i * 0.075) * 11), 0.46 + i * 0.075, 0.062, 0.018 * (i % 2 ? 1 : -1));
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) stitch(s * (0.36 + i * 0.05), -0.33 + i * 0.075, 0.02, 0.05);
+  // the coat: short at the edge of the face, long down the cheeks and nape
+  g.add(grow(geo, dense, 211, 0.0085, (q, n, r) => {
+    const k = coat(q.x, q.y, q.z); if (k < 0.12 || (k < 0.6 && r > k * 1.6)) return null;
+    const ax = Math.abs(q.x), side = c01((ax - 0.35) * 3) * c01((0.25 - q.y) * 2.5), len = 0.09 + 0.16 * k + 0.26 * k * side + 0.16 * c01(-q.z);
+    return { dir: n.clone().multiplyScalar(0.5).add(v(q.x * 0.9, q.y > 0.35 ? 0.25 : -0.55, -0.55 - 0.3 * c01(q.y))), len, tone: 1 + 0.6 * side };
+  }));
+  // neck and mane
+  const nape = net([-1.5, -1.9, -1.6], [1.5, 1.0, 0.5], 0.05, (x, y, z) => smin(ell(x, y, z, [0, 0.02, -0.55], [0.84, 0.8, 0.7]), ell(x, y, z, [0, -0.95, -0.45], [1.05, 0.8, 0.75]), 0.3));
+  g.add(solid(nape, matte("#0d0805", 0.95)), grow(nape, dense, 223, 0.011, (q, n) => ({ dir: n.clone().multiplyScalar(0.5).add(v(q.x * 0.35, -0.85, -0.1)), len: 0.42 + 0.2 * c01(-q.y) })));
   return g;
 };
 
@@ -197,7 +245,8 @@ const giant = (o: { axeAt: V3; axeRot: V3; grip: number; eye: number; heat: numb
   const g = new THREE.Group();
   const torso: SDF.SdfFn = (x, y, z) => {
     let d = SDF.sdOvalCapsule(x, y, z, 0, -3.1, -0.3, 0, -8, -0.3, 1.75, 1.7, 0.72);
-    return smin(d, cap(Math.abs(x), y, z, [0.4, -1.75, -0.4], [2.2, -2.35, -0.35], 0.72, 0.85), 0.5);
+    d = smin(d, cap(Math.abs(x), y, z, [0.35, -1.35, -0.55], [1.9, -1.95, -0.5], 0.85, 0.85), 0.5); // thick neck and shoulders
+    return smin(d, cap(Math.abs(x), y, z, [0.4, -1.75, -0.4], [2.3, -2.35, -0.35], 0.78, 0.95), 0.5);
   };
   const mantle: SDF.SdfFn = (x, y, z) => {
     let d = torso(x, y, z) - 0.17;
@@ -209,18 +258,11 @@ const giant = (o: { axeAt: V3; axeRot: V3; grip: number; eye: number; heat: numb
   // pelts, then paw upon paw sewn over them
   const fur = net([-3.7, -4.1, -1.9], [3.7, -0.8, 1.7], 0.085, mantle);
   g.add(solid(fur, leather("#20140d", 0.95)));
-  const p = fur.attributes.position, nn = fur.attributes.normal, hair = new THREE.ConeGeometry(0.02, 0.42, 3, 1); hair.translate(0, 0.17, 0);
-  const strands: Inst[] = [], N = v(0, 0, 0), Q = new THREE.Quaternion();
-  for (let i = 0; i < o.dense; i++) {
-    const j = Math.floor(seeded(i, 1, 81) * p.count); N.fromBufferAttribute(nn, j); N.multiplyScalar(0.62); N.y -= 0.75; N.x += (seeded(i, 2, 81) - 0.5) * 0.7; N.z += (seeded(i, 3, 81) - 0.5) * 0.5; N.normalize();
-    const s = 0.6 + seeded(i, 4, 81) * 0.85, t = seeded(i, 5, 81);
-    strands.push({ m: new THREE.Matrix4().compose(v(p.getX(j), p.getY(j), p.getZ(j)), Q.setFromUnitVectors(v(0, 1, 0), N).clone(), v(s, s, s)), c: new THREE.Color().setHSL(0.075 + t * 0.03, 0.36, 0.03 + t * t * 0.13) });
-  }
-  g.add(many(hair, matte("#ffffff", 0.85), strands));
+  g.add(grow(fur, o.dense, 81, 0.0125, (q, n) => ({ dir: n.clone().multiplyScalar(0.42).add(v(q.x * 0.08, -0.9, 0)), len: 0.42 })));
   const kinds = [monkeyPaw([3], false, 1), monkeyPaw([0, 1], false, 2), monkeyPaw([0, 1, 2], false, 3)], sets: Inst[][] = [[], [], []];
   const cord: THREE.BufferGeometry[] = [];
   for (let r = 0; r < 4; r++) for (let i = -4; i <= 4; i++) {
-    const a = ((i + (r % 2) * 0.5) / 4) * 1.3, y = -1.45 - r * 1.02 - 0.12 * Math.abs(Math.sin(a)); if (r % 2 && i === 4) continue;
+    const a = ((i + (r % 2) * 0.5) / 4) * 1.3, y = -1.72 - r * 1.02 - 0.12 * Math.abs(Math.sin(a)); if (r % 2 && i === 4) continue;
     const anchor = v(Math.sin(a) * 2.4, y - 0.2, -0.3), from = v(Math.sin(a) * 4.4, y + 0.7, 0.4 + Math.cos(a) * 3.6), q = land(mantle, from, anchor.sub(from).normalize()); if (!q) continue;
     const e = 0.06, nrm = v(mantle(q.x + e, q.y, q.z) - mantle(q.x - e, q.y, q.z), mantle(q.x, q.y + e, q.z) - mantle(q.x, q.y - e, q.z), mantle(q.x, q.y, q.z + e) - mantle(q.x, q.y, q.z - e)).normalize();
     nrm.y *= 0.45; nrm.normalize();
@@ -231,36 +273,7 @@ const giant = (o: { axeAt: V3; axeRot: V3; grip: number; eye: number; heat: numb
   }
   const hm = hideMat(), fm = furMat(); hm.color.set("#a3928c"); fm.color.set("#75604e"); sets.forEach((l, i) => g.add(many(kinds[i].hide, hm, l), many(kinds[i].fur, fm, l)));
   g.add(solid(mergeGeometries(cord)!, cloth("#4a0a0c", 2, 0.75)));
-  // the baboon-face mask in its own mane, two small embers behind it
-  const F = new THREE.Group(); F.add(maskFace());
-  const ec = document.createElement("canvas"); ec.width = ec.height = 256; const ex = ec.getContext("2d")!, eg = ex.createRadialGradient(128, 128, 0, 128, 128, 128);
-  ([[0, "#fff0b0"], [0.09, "#ffb040"], [0.2, "#ff4a0a"], [0.36, "#8a0e02"], [0.62, "#1c0200"], [1, "#000000"]] as const).forEach(([t, c]) => eg.addColorStop(t, c)); ex.fillStyle = eg; ex.fillRect(0, 0, 256, 256);
-  const em = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ec), color: new THREE.Color(o.eye, o.eye, o.eye), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }); em.map!.colorSpace = THREE.SRGBColorSpace;
-  for (const s of [-1, 1]) F.add(place(new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.17), em), v(s * 0.2, 0.125, 0.8)));
-  const lock = new THREE.ConeGeometry(0.0145, 1, 3, 5), lp = lock.attributes.position; lock.translate(0, 0.47, 0);
-  for (let i = 0; i < lp.count; i++) lp.setZ(i, lp.getZ(i) - lp.getY(i) ** 2 * 0.22);
-  lock.computeVertexNormals();
-  const mane: Inst[] = [], dn = v(0, 0, 0);
-  for (let i = 0; i < Math.round(o.dense * 1.1); i++) {
-    const a = seeded(i, 1, 131) * 6.283, k = seeded(i, 2, 131), low = c01(-Math.cos(a)), R = 0.66 + 0.2 * k, z = 0.36 - k * 1.1;
-    dn.set(Math.sin(a) * (0.75 + 0.25 * k), Math.max(-0.2, Math.cos(a)) * 0.45 - 0.62, -0.05 - k * 0.8 - 0.5 * c01(Math.cos(a))).add(v((seeded(i, 3, 131) - 0.5) * 0.4, (seeded(i, 4, 131) - 0.5) * 0.4, 0)).normalize();
-    const l = (0.4 + 0.45 * seeded(i, 5, 131)) * (0.6 + 0.75 * Math.abs(Math.sin(a)) + 0.35 * low), t = seeded(i, 6, 131);
-    mane.push({ m: new THREE.Matrix4().compose(v(Math.sin(a) * R, 0.16 + Math.cos(a) * (R + 0.1) - low * 0.22, z), new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), dn), v(1, l, 1)), c: new THREE.Color().setHSL(0.085 + t * 0.025, 0.26, 0.025 + t * t * 0.17) });
-  }
-  F.add(many(lock, matte("#ffffff", 0.75), mane)); F.add(solid(net([-1.2, -1.5, -1.5], [1.2, 1.2, 0.6], 0.05, (x, y, z) => smin(ell(x, y, z, [0, 0.1, -0.5], [0.86, 0.85, 0.75]), ell(x, y, z, [0, -0.75, -0.35], [0.7, 0.6, 0.55]), 0.2)), matte("#0d0805", 0.95)));
-  const ruff: Inst[] = [];
-  for (let i = 0; i < 2600; i++) {
-    const a = seeded(i, 1, 151) * 6.283, k = seeded(i, 2, 151), top = c01(Math.cos(a)), t = seeded(i, 6, 151);
-    const at = v(Math.sin(a) * (0.6 + 0.12 * k), 0.12 + Math.cos(a) * (0.68 + 0.1 * k) - 0.2 * c01(-Math.cos(a)), 0.3 - k * 0.35 + 0.12 * c01(-Math.cos(a)));
-    dn.set(Math.sin(a) * 0.8, 0.5 * top - 0.55 * (1 - top), 0.1 - 0.75 * top).add(v((seeded(i, 3, 151) - 0.5) * 0.5, (seeded(i, 4, 151) - 0.5) * 0.4, 0.15 * seeded(i, 5, 151))).normalize();
-    ruff.push({ m: new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), dn), v(0.9, 0.26 + 0.24 * seeded(i, 7, 151), 0.9)), c: new THREE.Color().setHSL(0.085, 0.22, 0.03 + t * t * 0.2) });
-  }
-  for (let i = 0; i < 1500; i++) { // the mane creeps over the crown, swept back
-    const x = (seeded(i, 1, 171) - 0.5) * 1.3, z = 0.32 - seeded(i, 2, 171) * 0.9, h = 1 - (x / 0.74) ** 2 - ((z + 0.12) / 0.82) ** 2, t = seeded(i, 3, 171); if (h <= 0.02) continue;
-    dn.set(x * 0.7 + (seeded(i, 4, 171) - 0.5) * 0.4, 0.42, -0.75).normalize();
-    ruff.push({ m: new THREE.Matrix4().compose(v(x, 0.3 + 0.76 * Math.sqrt(h), z), new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), dn), v(0.9, 0.2 + 0.24 * seeded(i, 5, 171), 0.9)), c: new THREE.Color().setHSL(0.085, 0.22, 0.03 + t * t * 0.2) });
-  }
-  F.add(many(lock, matte("#ffffff", 0.75), ruff)); F.scale.setScalar(1.12); g.add(F);
+  const F = monkeyHead(o.eye, Math.round(o.dense * 0.75)); F.scale.setScalar(1.2); g.add(F);
   // wish-lights stand along both shoulders
   const lit = [wishLight([], 11), wishLight([0], 12), wishLight([0, 1], 13), wishLight([0, 1, 2], 14)];
   for (let i = 0; i < 12; i++) {
@@ -353,7 +366,7 @@ export const pawtaker = (): Look => {
   const { scene } = b;
   jungle(scene, "#d0121a", "#ff5a1e", 0, false);
   const S = 2.55, at = v(0.3, 16.6, -27);
-  scene.add(place(giant({ axeAt: [-3.0, -0.75, 1.5], axeRot: [0, 0.35, 0.14], grip: -3.2, eye: 2.4, heat: 2.4, dense: 16000 }), at, [0.12, 0.05, 0], S));
+  scene.add(place(giant({ axeAt: [-3.0, -0.75, 1.5], axeRot: [0, 0.35, 0.14], grip: -3.2, eye: 2.4, heat: 2.4, dense: 26000 }), at, [0.12, 0.05, 0], S));
   canopy(scene, [[-7.5, -15, 6.2], [-4.6, -17, 5.6], [-1.9, -19, 5.0], [1.2, -18, 4.6], [3.8, -17, 5.4], [6.6, -15, 6.4], [8.8, -18, 7], [-9.8, -19, 7.2], [-5.9, -21, 6.4], [0, -22, 5.8], [5.2, -21.5, 6.6], [-3.2, -13.4, 3.9], [2.9, -13.6, 3.8], [-6.0, -12, 4.2], [5.6, -11.5, 4.4]]);
   scene.add(place(longship(), v(1.95, 0.25, -5.2), [0.2, 0.62, 0.1], 0.92));
   scene.add(place(markStone(1, 2.4), v(-1.85, 0.15, -1.6), [0, 0.35, 0.09], 0.95), place(markStone(5, 2.4), v(-1.3, 0.1, -5.0), [0.05, 0.2, -0.12], 1.1));
@@ -381,7 +394,7 @@ export const pawtakerClose = (): Look => {
   const b = base("#120605", 0.032, 44, v(-0.6, 2.0, 7.4), v(0.05, 2.95, -1), "#5a8a80", 0.5);
   const { scene } = b;
   jungle(scene, "#d0121a", "#ff5a1e", 0, false);
-  scene.add(place(giant({ axeAt: [-2.2, -2.2, 1.9], axeRot: [-0.05, -0.35, 0.16], grip: -3.4, eye: 2.4, heat: 2.4, dense: 26000 }), v(0.4, 4.3, -4.2), [0.24, -0.1, -0.05], 1.42));
+  scene.add(place(giant({ axeAt: [-2.2, -2.2, 1.9], axeRot: [-0.05, -0.35, 0.16], grip: -3.4, eye: 2.4, heat: 2.4, dense: 38000 }), v(0.4, 4.3, -4.2), [0.24, -0.1, -0.05], 1.42));
   torch(scene, v(-1.0, 0.08, 1.6), 0.6, 0.2, 1.0, [0]);
   const lamp = hero(scene, v(0.6, groundY(0.6, 0.0) + 0.01, 0.0), 0.1, 1.15, 1.4);
   scene.add(place(fogCard("#7a2414", 20, 12, 0.7, 4), v(0, 4, -9)), place(fogCard("#3a2a20", 9, 2.4, 0.4, 5), v(0.3, 0.5, 0.0)), dust(130, v(0, 3, -0.6), v(5, 5, 4), "#ffb070", 0.006), place(stalker(), v(3.2, 0.2, -7), [0, -0.8, 0], 1.6));
@@ -398,10 +411,10 @@ export const pawtakerClose = (): Look => {
   };
 };
 
-/** Workbench: the mask and the paws in plain light, for sculpting. */
+/** Workbench: the head and the paws in plain light, for sculpting. */
 export const bench = (): Look => {
   const b = base("#3a3532", 0.0, 30, v(0, 0.1, 8), v(0, 0, 0), "#ffffff", 1.2), { scene } = b;
-  scene.add(place(maskFace(), v(0, 1.05, 0), [0.1, -0.35, 0], 0.95));
-  [[], [0, 1], [0, 1, 2]].forEach((f, i) => { const p = monkeyPaw(f, true, i + 1), g = new THREE.Group(); g.add(solid(p.hide, hideMat()), solid(p.fur, furMat())); scene.add(place(g, v((i - 1) * 0.82, -1.35, 0), [0, i === 2 ? 0.5 : -0.1, 0], 1.05)); });
+  scene.add(place(monkeyHead(2.4, 20000), v(0, 1.05, 0), [0.1, -0.35, 0], 0.95));
+  [[], [0, 1], [0, 1, 2]].forEach((f, i) => { const p = monkeyPaw(f, true, i + 1), g = new THREE.Group(); g.add(solid(p.hide, hideMat()), solid(p.fur, furMat())); scene.add(place(g, v((i - 1) * 0.82, -1.35, 1.2), [0, i === 2 ? 0.5 : -0.1, 0], 1.05)); });
   return { ...b, focus: v(0, 0, 0.5), aperture: 0, domeUp: 0.1, areas: [spot(scene, "#ffd9b0", 520, v(-4, 5, 6), v(0, 0, 0), 0.5, 0.5), spot(scene, "#ff5a30", 300, v(5, 3, -4), v(0, 0, 0), 0.6, 0.5)], exposure: 1, bloom: 0, saturation: 1, tint: [1, 1, 1], shadowTint: [0, 0, 0], keepRed: 0, grain: 0, vignette: 0 };
 };

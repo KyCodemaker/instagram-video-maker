@@ -99,19 +99,23 @@ const wishLight = (folded: number[], seed: number, flame = false) => {
   return g;
 };
 
-/** Hair that grows out of a surface: each strand is rooted on a mesh point and combed by `comb`. Neighbours lean together, so it clumps. */
-const grow = (geo: THREE.BufferGeometry, n: number, seed: number, w: number, comb: (p: THREE.Vector3, nrm: THREE.Vector3, r: number) => { dir: THREE.Vector3; len: number; tone?: number } | null) => {
-  const lock = new THREE.ConeGeometry(w, 1, 3, 6), lp = lock.attributes.position; lock.translate(0, 0.48, 0);
-  for (let i = 0; i < lp.count; i++) lp.setZ(i, lp.getZ(i) - lp.getY(i) ** 2 * 0.2);
-  lock.computeVertexNormals();
-  const P = geo.attributes.position, M = geo.attributes.normal, out: Inst[] = [], up = v(0, 1, 0);
+/** Hair that grows out of a surface: each strand is rooted on a mesh point, combed by `comb`, and sags under its own weight. Old hair: fine, long, grey. */
+const grow = (geo: THREE.BufferGeometry, n: number, seed: number, w: number, comb: (p: THREE.Vector3, nrm: THREE.Vector3, r: number) => { dir: THREE.Vector3; len: number; sag?: number; tone?: number; wild?: number } | null) => {
+  const lock = new THREE.ConeGeometry(w, 1, 3, 9), lp = lock.attributes.position; lock.translate(0, 0.49, 0);
+  const P = geo.attributes.position, M = geo.attributes.normal, out: Inst[] = [], bend: number[] = [], down = v(0, -1, 0);
   for (let i = 0; i < n; i++) {
     const j = Math.floor(seeded(i, 1, seed) * P.count), p = new THREE.Vector3().fromBufferAttribute(P, j), nrm = new THREE.Vector3().fromBufferAttribute(M, j), h = comb(p, nrm, seeded(i, 2, seed)); if (!h) continue;
-    const c = 5, dir = h.dir.normalize().add(v(n3(p.x * c, p.y * c, p.z * c) - 0.5, n3(p.x * c + 9, p.y * c, p.z * c) - 0.5, n3(p.x * c, p.y * c + 9, p.z * c) - 0.5).multiplyScalar(0.9)).add(v(seeded(i, 3, seed) - 0.5, seeded(i, 4, seed) - 0.5, seeded(i, 5, seed) - 0.5).multiplyScalar(0.28)).normalize();
-    const t = seeded(i, 6, seed) * 0.6 + 0.4 * n3(p.x * 3, p.y * 3, p.z * 3 + 5), l = h.len * (0.7 + 0.6 * seeded(i, 7, seed));
-    out.push({ m: new THREE.Matrix4().compose(p.addScaledVector(nrm, -0.01), new THREE.Quaternion().setFromUnitVectors(up, dir), v(0.7 + 0.6 * h.len, l, 0.7 + 0.6 * h.len)), c: new THREE.Color().setHSL(0.06 + t * 0.02, 0.3, (0.012 + t * t * 0.11) * (h.tone ?? 1)) });
+    const c = 3.5, wild = h.wild ?? 1, dir = h.dir.normalize().add(v(n3(p.x * c, p.y * c, p.z * c) - 0.5, n3(p.x * c + 9, p.y * c, p.z * c) - 0.5, n3(p.x * c, p.y * c + 9, p.z * c) - 0.5).multiplyScalar(0.45 * wild)).add(v(seeded(i, 3, seed) - 0.5, seeded(i, 4, seed) - 0.5, seeded(i, 5, seed) - 0.5).multiplyScalar(0.22 * wild)).normalize();
+    const t = seeded(i, 6, seed) * 0.7 + 0.3 * n3(p.x * 3, p.y * 3, p.z * 3 + 5), l = h.len * (0.55 + 0.8 * seeded(i, 7, seed));
+    const z = down.clone().addScaledVector(dir, -down.dot(dir)); if (z.lengthSq() < 1e-4) z.set(1, 0, 0); z.normalize();
+    const x = new THREE.Vector3().crossVectors(dir, z);
+    out.push({ m: new THREE.Matrix4().makeBasis(x, dir.clone().multiplyScalar(l), z).setPosition(p.addScaledVector(nrm, -0.01)), c: new THREE.Color().setHSL(0.09, 0.1, (0.035 + t * t * 0.3) * (h.tone ?? 1)) });
+    bend.push(l * (h.sag ?? 0.4));
   }
-  return many(lock, matte("#ffffff", 0.7), out);
+  lock.setAttribute("aBend", new THREE.InstancedBufferAttribute(new Float32Array(bend), 1));
+  for (let i = 0; i < lp.count; i++) lp.setX(i, lp.getX(i) * 1.1);
+  const sagging = (m: THREE.Material) => { m.onBeforeCompile = (sh) => { sh.vertexShader = "attribute float aBend;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.z += aBend * position.y * position.y;"); }; return m; };
+  const o = many(lock, sagging(matte("#ffffff", 0.6)), out); o.customDepthMaterial = sagging(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })); return o;
 };
 
 /** His head: a living monkey. Flat nose, broad short muzzle, close-set forward eyes; the only human things are the ears and front teeth. */
@@ -134,7 +138,7 @@ const monkeyHead = (eye: number, dense: number) => {
     d = smin(d, cap(x, y, z, [0, 0.22, 0.62], [0, 0.0, 0.74], 0.07, 0.085), 0.07);
     d = smin(d, ell(ax, y, z, [0.09, -0.06, 0.85], [0.1, 0.07, 0.09]), 0.05); // flat, wide nose
     d = smax(d, -cap(ax, y, z, [0.05, -0.085, 0.98], [0.125, -0.05, 0.92], 0.036, 0.028), 0.02);
-    d = smin(d, smax(ell(ax, y, z, [0.7, 0.12, -0.02], [0.13, 0.21, 0.16]), -ell(ax, y, z, [0.74, 0.12, 0.13], [0.07, 0.13, 0.1]), 0.03), 0.04); // ears
+    d = smin(d, smax(ell(ax, y, z, [0.66, 0.1, -0.04], [0.085, 0.165, 0.13]), -ell(ax, y, z, [0.7, 0.1, 0.08], [0.045, 0.105, 0.085]), 0.03), 0.04); // ears
     // eyes: socket, then lids closed down to a slit
     const e = ey(x);
     d = smax(d, -ell(ax, y, z, [0.2, e, 0.78], [0.145, 0.12, 0.2]), 0.06);
@@ -148,11 +152,14 @@ const monkeyHead = (eye: number, dense: number) => {
     for (let k = 0; k < 3; k++) d += 0.011 * Math.exp(-(((Math.hypot((ax - 0.2) * 0.85, y - e) - 0.125 - k * 0.036) / 0.01) ** 2)) * c01((e - 0.02 - y) * 16) * c01((z - 0.4) * 5);
     d += 0.016 * Math.exp(-(((ax - 0.042) / 0.013) ** 2)) * c01((y - 0.13) * 14) * c01((0.36 - y) * 10) * c01((z - 0.5) * 6); // two lines of thought between the brows
     d += 0.012 * Math.exp(-(((x + 0.3 + (y - 0.1) * 0.35) / 0.016) ** 2)) * c01((y + 0.3) * 6) * c01((0.5 - y) * 6) * c01((z - 0.3) * 4); // an old scar
+    d += 0.01 * Math.exp(-(((Math.sin((Math.atan2(y - e, ax - 0.2)) * 16) - 0.85) / 0.25) ** 2)) * c01((ax - 0.3) * 12) * c01((0.5 - ax) * 10) * c01(1 - Math.abs(y - e) * 6); // crow's feet
+    d += 0.009 * Math.sin((ax * 0.55 + y) * 58 + 3 * n3(x * 5, y * 5, z * 5)) * c01((ax - 0.27) * 9) * c01((-0.1 - y) * 6) * c01((z - 0.1) * 4); // slack cheeks
+    d = smax(d, -ell(x, y, z, [0.74, 0.22, 0.0], [0.07, 0.06, 0.2]), 0.012); // a piece of ear, lost to someone
     return d + 0.016 * (n3(x * 9, y * 9, z * 9) - 0.5) + 0.009 * (n3(x * 30, y * 30, z * 30) - 0.5);
   };
   /** 0 on bare skin, 1 where the coat is full. */
   const coat = (x: number, y: number, z: number) => {
-    const ax = Math.abs(x); if (ax > 0.68 && Math.abs(y - 0.12) < 0.2 && z > -0.12) return 0;
+    const ax = Math.abs(x); if (ax > 0.62 && Math.abs(y - 0.1) < 0.26 && z > -0.2) return 0;
     if (z < 0.05) return 1;
     return c01((Math.hypot(x / 0.47, (y + 0.2) / (y > -0.2 ? 0.5 : 0.56)) - 0.96 + 0.16 * (n3(x * 9, y * 9, z * 9) - 0.5)) * (y > 0.2 ? 9 : 4));
   };
@@ -163,7 +170,7 @@ const monkeyHead = (eye: number, dense: number) => {
     o.copy(skin).lerp(pale, c01((z - 0.5) * 3) * c01((-0.08 - y) * 5) * (0.35 + 0.6 * k));
     o.lerp(dark, c01(1.75 - ed) * 0.8 * c01(z * 3)).lerp(raw, c01(1 - Math.abs(ed - 0.55) * 3) * 0.7 * c01(z * 3)).lerp(raw, c01(1.3 - Math.hypot(x / 0.17, (y + 0.03) / 0.16)) * c01((z - 0.7) * 6) * 0.6).lerp(raw, c01(1 - Math.abs(m - 0.02) / 0.05) * c01((z - 0.5) * 5) * c01((0.41 - ax) * 9) * 0.7);
     o.lerp(dark, Math.max(c01(-m * 40 - 0.1) * c01((z - 0.3) * 6) * c01((0.4 - ax) * 20), c01(1.25 - Math.hypot((ax - 0.075) / 0.05, (y + 0.07) / 0.035)) * c01((z - 0.75) * 9)));
-    o.lerp(root, coat(x, y, z) * 0.95).multiplyScalar(0.6 + 0.75 * k); c.set([o.r, o.g, o.b], i * 3);
+    o.lerp(root, coat(x, y, z) * 0.4).lerp(pale, c01((n3(x * 13 + 4, y * 13, z * 13) - 0.66) * 7) * 0.45 * c01((y - 0.2) * 5)).multiplyScalar(0.6 + 0.75 * k); c.set([o.r, o.g, o.b], i * 3);
   }
   geo.setAttribute("color", new THREE.BufferAttribute(c, 3)); const m = leather("#ffffff", 0.68); m.vertexColors = true; m.clearcoat = 0; m.bumpScale = 1.3; g.add(solid(geo, m));
   // eyes: wet and black, a small ember for an iris
@@ -188,17 +195,21 @@ const monkeyHead = (eye: number, dense: number) => {
       g.add(place(solid(T, ivory), q.add(v(0, up > 0 ? hgt * curl(Math.abs(q.x)) - 0.005 : -hgt - 0.012, fang ? 0.035 : 0)), [up > 0 ? 0.04 : -0.04, up > 0 ? t : -t, (up > 0 ? 0 : Math.PI) + (r - 0.5) * 0.2], 0.92 + 0.14 * r));
     }
   }
-  // the coat: short at the edge of the face, long down the cheeks and nape
-  g.add(grow(geo, Math.round(dense * 1.05), 211, 0.0072, (q, n, r) => {
-    const k = coat(q.x, q.y, q.z); if (k < 0.12 || (k < 0.6 && r > k * 1.6)) return null;
-    const ax = Math.abs(q.x), side = c01((ax - 0.35) * 3) * c01((0.25 - q.y) * 2.5), len = 0.1 + 0.2 * k + 0.5 * k * side + 0.2 * c01(-q.z);
-    const flow = q.y > 0.27 && ax < 0.6 ? v(q.x * 0.9, 0.35, -0.75) : v(q.x * 0.75, -0.95, -0.5);
-    flow.addScaledVector(n, -flow.dot(n)).normalize().addScaledVector(n, 0.3); // lie along the skin, never into it
-    return { dir: flow, len: q.y > 0.27 && q.z > 0 ? Math.min(len, 0.24) : len, tone: 1 + 0.6 * side };
+  // thin old hair: combed back over the scalp, falling from the temples, a sage's beard. Nothing grows on the brow.
+  g.add(grow(geo, Math.round(dense * 0.42), 211, 0.0042, (q, n, r) => {
+    const ax = Math.abs(q.x), k = coat(q.x, q.y, q.z); if (k < 0.3) return null;
+    if (q.z > 0.02 && q.y > -0.12 && q.y < 0.4) return null; // brow, temples and eyes stay clear
+    if (q.y > 0.3) { // scalp
+      if (r > 0.3) return null; // parted, thin, falling to either side
+      const f = v(Math.sign(q.x + 0.05) * (0.55 + ax), -0.15, -0.7); f.addScaledVector(n, -f.dot(n)).normalize().addScaledVector(n, 0.1); return { dir: f, len: 0.62 + 0.55 * ax, sag: 0.95, tone: 1.1, wild: 0.5 };
+    }
+    if (q.y < -0.6 && q.z > 0) return r > 0.36 ? null : { dir: v(-q.x * 0.22, -1, 0.22), len: 0.2 + (r / 0.36) ** 2 * 1.15 * c01(1.15 - ax * 2.4), sag: 0.04, tone: 1.3, wild: 0.6 };
+    if (q.z > 0.25) return r > 0.12 ? null : { dir: n.clone().multiplyScalar(0.5).add(v(0, -0.9, 0)), len: 0.3, sag: 0.3 };
+    const f = v(q.x * 0.35, -1, -0.25); f.addScaledVector(n, -f.dot(n)).normalize().addScaledVector(n, 0.2); return { dir: f, len: 0.75 + 0.35 * c01(ax * 1.5 - 0.4), sag: 0.12, tone: 1.15 };
   }));
   // neck and mane
   const nape = net([-1.5, -1.9, -1.6], [1.5, 1.0, 0.5], 0.05, (x, y, z) => smin(ell(x, y, z, [0, 0.02, -0.55], [0.7, 0.8, 0.66]), ell(x, y, z, [0, -1.0, -0.5], [0.66, 0.85, 0.6]), 0.3));
-  g.add(solid(nape, matte("#0d0805", 0.95)), grow(nape, dense, 223, 0.011, (q, n) => ({ dir: n.clone().multiplyScalar(0.5).add(v(q.x * 0.3, -1.1, -0.05)), len: 0.6 + 0.35 * c01(-q.y) })));
+  g.add(solid(nape, leather("#1d1613", 0.8)), grow(nape, Math.round(dense * 0.45), 223, 0.0048, (q, n) => ({ dir: n.clone().multiplyScalar(0.22).add(v(q.x * 0.18, -1.1, 0)), len: 1.0 + 0.5 * c01(-q.y), sag: 0.06 })));
   return g;
 };
 
@@ -262,11 +273,11 @@ const giant = (o: { axeAt: V3; axeRot: V3; grip: number; eye: number; heat: numb
   // pelts, then paw upon paw sewn over them
   const fur = net([-3.7, -4.1, -1.9], [3.7, -0.8, 1.7], 0.085, mantle);
   g.add(solid(fur, leather("#20140d", 0.95)));
-  g.add(grow(fur, o.dense, 81, 0.0125, (q, n) => ({ dir: n.clone().multiplyScalar(0.42).add(v(q.x * 0.05, -1.15, 0)), len: 0.62 })));
+  g.add(grow(fur, Math.round(o.dense * 0.6), 81, 0.006, (q, n) => { const f = v(q.x * 0.3, -1, 0.1); f.addScaledVector(n, -f.dot(n)).normalize().addScaledVector(n, 0.2); return { dir: f, len: 1.0, sag: 0.3, tone: 0.6, wild: 1 }; }));
   const kinds = [monkeyPaw([3], false, 1), monkeyPaw([0, 1], false, 2), monkeyPaw([0, 1, 2], false, 3)], sets: Inst[][] = [[], [], []];
   const cord: THREE.BufferGeometry[] = [];
   for (let r = 0; r < 4; r++) for (let i = -4; i <= 4; i++) {
-    const a = ((i + (r % 2) * 0.5) / 4) * 1.3, y = -1.72 - r * 1.02 - 0.12 * Math.abs(Math.sin(a)); if (r % 2 && i === 4) continue;
+    const a = ((i + (r % 2) * 0.5) / 4) * 1.3, y = -1.72 - r * 1.02 - 0.12 * Math.abs(Math.sin(a)); if ((r % 2 && i === 4) || (r === 0 && i === 0)) continue; // leave room for his beard
     const anchor = v(Math.sin(a) * 2.4, y - 0.2, -0.3), from = v(Math.sin(a) * 4.4, y + 0.7, 0.4 + Math.cos(a) * 3.6), q = land(mantle, from, anchor.sub(from).normalize()); if (!q) continue;
     const e = 0.06, nrm = v(mantle(q.x + e, q.y, q.z) - mantle(q.x - e, q.y, q.z), mantle(q.x, q.y + e, q.z) - mantle(q.x, q.y - e, q.z), mantle(q.x, q.y, q.z + e) - mantle(q.x, q.y, q.z - e)).normalize();
     nrm.y *= 0.45; nrm.normalize();
@@ -368,9 +379,9 @@ const MIST = "#9fb2b0";
 const overcast = (scene: THREE.Scene, k: number) => scene.add(new THREE.HemisphereLight("#cfe0e4", "#33433a", k));
 /** Rainforest seen from far off: rounded crowns, each darker underneath, a few giants standing clear of the roof. */
 const rainforest = (scene: THREE.Scene, hills: { c: V3; r: V3; n: number }[]) => {
-  const crown = new THREE.IcosahedronGeometry(1, 9), p = crown.attributes.position, col = new Float32Array(p.count * 3);
+  const crown = new THREE.IcosahedronGeometry(1, 14), p = crown.attributes.position, col = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
-    const q = v(p.getX(i), p.getY(i), p.getZ(i)), k = 0.66 + 0.45 * n3(q.x * 2.6 + 5, q.y * 2.6 + 5, q.z * 2.6 + 5) + 0.34 * n3(q.x * 7 + 9, q.y * 7 + 9, q.z * 7 + 9);
+    const q = v(p.getX(i), p.getY(i), p.getZ(i)), k = 0.66 + 0.45 * n3(q.x * 2.6 + 5, q.y * 2.6 + 5, q.z * 2.6 + 5) + 0.2 * n3(q.x * 7 + 9, q.y * 7 + 9, q.z * 7 + 9) + 0.26 * n3(q.x * 17 + 20, q.y * 17 + 20, q.z * 17 + 20);
     p.setXYZ(i, q.x * k, q.y * k * 0.66, q.z * k); const s = (0.16 + 0.84 * c01(q.y * 0.6 + 0.45)) * (0.5 + 0.8 * c01((k - 0.8) * 2)); col.set([s, s, s], i * 3);
   }
   crown.setAttribute("color", new THREE.BufferAttribute(col, 3)); crown.computeVertexNormals();
@@ -413,7 +424,7 @@ export const pawtaker = (): Look => {
   // the ledge we stand on
   const ledge: SDF.SdfFn = (x, y, z) => SDF.sdRoundBox(x + 0.6 * Math.sin(z * 0.4), y, z, -1.3, 4.6, 12, 2.0 + 0.09 * z, 2.0, 7.6, 0.6) + erode(x, y, z, 0.22, 0.75) + 0.16 * (n3(x * 1.1, y * 1.1, z * 1.1) - 0.5);
   const lg = mossPaint(net([-6.5, 2.0, 3.0], [4.5, 7.9, 19], 0.085, ledge), 0.9, 0.12, "#565f5c", "#3c5527");
-  scene.add(solid(lg, rockMat()), tufts(lg, 16000, 0.12, 0.9, 0.12, 71));
+  const grass = tufts(lg, 26000, 0.075, 0.9, 0.12, 71); (grass.material as THREE.MeshStandardMaterial).color.set("#7f9a90"); scene.add(solid(lg, rockMat()), grass);
   const top = (x: number, z: number) => land(ledge, v(x, 9, z), v(0, -1, 0)) ?? v(x, 6.8, z);
   const fl: Inst[] = []; for (let i = 0; i < 46; i++) { const z = 5 + seeded(i, 1, 311) * 10, s = seeded(i, 2, 311) > 0.42 ? -1 : 1, x = -1.1 + s * (1.15 + seeded(i, 3, 311) * 1.7), q = land(ledge, v(x, 9, z), v(0, -1, 0)); if (q && q.y > 5.6) fl.push({ m: xf(q, [(seeded(i, 4, 311) - 0.5) * 0.4, seeded(i, 5, 311) * 6, 0], 0.6 + 0.6 * seeded(i, 6, 311)), c: new THREE.Color().setHSL(0.3 + 0.06 * seeded(i, 7, 311), 0.35, 0.1 + 0.1 * seeded(i, 8, 311)) }); }
   scene.add(many(fern(), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.75, side: THREE.DoubleSide }), fl));
@@ -432,7 +443,7 @@ export const pawtakerClose = (): Look => {
   const b = base(MIST, 0.04, 44, v(-0.6, 2.0, 7.4), v(0.05, 2.95, -1), "#dbe8ea", 1.35);
   const { scene } = b; overcast(scene, 1.0);
   jungle(scene, "#b9c6bf", "#9fb2b0", 0, false);
-  scene.add(place(giant({ axeAt: [-2.2, -2.2, 1.9], axeRot: [-0.05, -0.35, 0.16], grip: -3.4, eye: 2.4, heat: 0.12, dense: 38000 }), v(0.4, 4.3, -4.2), [0.24, -0.1, 0.09], 1.42));
+  scene.add(place(giant({ axeAt: [-3.3, -2.2, 0.8], axeRot: [-0.05, 2.7, 0.1], grip: -3.4, eye: 2.4, heat: 0.12, dense: 38000 }), v(0.4, 4.3, -4.2), [0.24, -0.1, 0.09], 1.42));
   hero(scene, v(0.6, groundY(0.6, 0.0) + 0.01, 0.0), 0.1, 1.15, 0.9);
   canopy(scene, [[-6.4, -13, 9], [-3.9, -16, 10.5], [5.2, -14, 9.5], [7.6, -12, 8.5], [2.4, -18, 11], [-8.5, -17, 11]]);
   scene.add(place(fogCard("#b2c3c1", 22, 12, 0.7, 4), v(0, 4.5, -9)), place(fogCard("#a9bbb8", 11, 2.4, 0.55, 5), v(0.2, 0.55, -0.9)), place(fogCard("#b2c3c1", 7, 1.8, 0.35, 3), v(-2.2, 0.9, 0.6)), place(fogCard("#b2c3c1", 7, 1.8, 0.35, 7), v(2.8, 1.5, -0.4)));

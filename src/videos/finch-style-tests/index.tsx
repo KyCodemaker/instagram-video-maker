@@ -29,8 +29,8 @@ const CAPTIONS: Record<LookId, { words: string[]; on: number; style: React.CSSPr
   lamplight: { words: ["Why", "is", "it", "my", "name?"], on: 4, style: { fontSize: 60, color: "rgba(240,226,200,.72)" }, active: { color: "#ffd9a0", textShadow: "0 0 26px rgba(255,160,70,.75)" } },
   institution: { words: ["Read", "the", "small", "print."], on: 2, style: { fontSize: 54, color: "rgba(226,240,234,.7)", letterSpacing: "-0.02em" }, active: { color: "#fff", borderBottom: "5px solid #d2452f" } },
   candlelit: { words: ["Make", "a", "wish,", "darling."], on: 3, style: { fontSize: 80, color: "rgba(246,224,200,.78)" }, active: { color: "#ffc27d", textShadow: "0 0 30px rgba(255,120,50,.7)" } },
-  pawtaker: { words: ["Every", "paw", "was", "a", "wish."], on: 4, style: { fontSize: 78, color: "rgba(248,226,200,.82)" }, active: { color: "#ff6a3d", textShadow: "0 0 28px rgba(255,60,20,.7)" } },
-  "pawtaker-close": { words: ["He", "wants", "yours."], on: 2, style: { fontSize: 78, color: "rgba(240,228,206,.8)" }, active: { color: "#ffb060", textShadow: "0 0 28px rgba(255,130,50,.7)" } },
+  pawtaker: { words: ["The", "island", "was", "watching."], on: 3, style: { fontSize: 78, color: "#1b2826", textShadow: "0 0 26px rgba(214,228,226,.75)" }, active: { color: "#8e1812", textShadow: "0 0 26px rgba(214,228,226,.75)" } },
+  "pawtaker-close": { words: ["He", "wants", "yours."], on: 2, style: { fontSize: 78, color: "#1b2826", textShadow: "0 0 26px rgba(214,228,226,.75)" }, active: { color: "#8e1812", textShadow: "0 0 26px rgba(214,228,226,.75)" } },
   bench: { words: [], on: 0, style: {}, active: {} },
   inkblot: { words: ["DON'T", "SIGN", "ANYTHING"], on: 1, style: { fontSize: 76, color: "#f4f4f4", letterSpacing: "0.03em" }, active: { color: "#e3121d" } },
 };

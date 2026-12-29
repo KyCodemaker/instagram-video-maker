@@ -151,7 +151,7 @@ const frondGeo = (len: number, pairs: number) => {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
 };
-const fern = () => mergeGeometries(Array.from({ length: 9 }, (_, i) => { const g = frondGeo(0.8 + 0.35 * seeded(i, 1, 6), 17); g.rotateY((i / 9) * 6.283 + seeded(i, 2, 6) * 0.5); return g; }))!;
+export const fern = () => mergeGeometries(Array.from({ length: 9 }, (_, i) => { const g = frondGeo(0.8 + 0.35 * seeded(i, 1, 6), 17); g.rotateY((i / 9) * 6.283 + seeded(i, 2, 6) * 0.5); return g; }))!;
 export const fogCard = (color: string, w: number, h: number, o: number, seed: number) => {
   const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d")!;
   for (let i = 0; i < 46; i++) {

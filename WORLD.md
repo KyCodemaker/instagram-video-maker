@@ -7,7 +7,8 @@ Working notes, not a script. "Decided" came from the account owner. "Proposed" i
 - **Mr. Finch:** menacing. He is the first contract, the way into the fantasy world.
 - **Shape of the story:** the hero moves between worlds. Solving one puzzle leads to the next, and it ends with a final boss.
 - **Hero:** always wears the red scarf, plus a sash that gains a badge for each challenge beaten.
-- **First giant, the Paw-Taker:** as tall as a cliff, face hidden in a helm with ember eyes, carries a Norse-style axe, wears a cloak of monkey paws. Every paw was somebody's wish.
+- **First giant, the Paw-Taker:** as tall as a cliff, small ember eyes, carries a Norse-style axe, wears a cloak of monkey paws. Every paw was somebody's wish. He should say "monkey's paw" at first glance: a terrifying baboon, close to human but off, never cartoonish.
+- **Viking influence on him:** fur only. No chainmail and no iron helm.
 - **His world:** misty jungle with Viking ruins and wrecked longships.
 - **Comments** shape some of what happens.
 
@@ -15,6 +16,8 @@ Working notes, not a script. "Decided" came from the account owner. "Proposed" i
 - The Drowned Jarl, The Hollow King, The Antler Saint, The Chained Smith
 
 ## Proposed, not decided
+- The baboon face is a stitched mask, so his real face stays hidden
+- Each raised, burning finger on a paw is a wish left; a folded finger is a wish spent
 - Why the hero signs
 - Who the final boss is
 - What the comments get to decide

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { cloth, concrete, glow, leather, lacquer, metal, paper, seeded, wood, matte } from "./materials";
 import { candle, clerk, contract, hand, lathe, mask, pen, solid, suit } from "./models";
 
-export type LookId = "lamplight" | "institution" | "candlelit" | "inkblot" | "pawtaker" | "pawtaker-close";
+export type LookId = "lamplight" | "institution" | "candlelit" | "inkblot" | "pawtaker" | "pawtaker-close" | "bench";
 /** A light whose position is jittered per sample, which is what gives real soft-edged shadows. */
 export type AreaLight = { light: THREE.SpotLight; at: THREE.Vector3; size: number };
 export type Look = {

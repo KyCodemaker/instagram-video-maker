@@ -6,11 +6,11 @@ import { loadFont as serif } from "@remotion/google-fonts/CormorantGaramond";
 import { loadFont as gothic } from "@remotion/google-fonts/Oswald";
 import { loadFont as oldPrint } from "@remotion/google-fonts/IMFellEnglish";
 import { HEIGHT, SAFE_ZONE_H, SAFE_ZONE_V, WIDTH } from "../../constants";
-import { pawtaker, pawtakerClose } from "./pawtaker";
+import { bench, pawtaker, pawtakerClose } from "./pawtaker";
 import { OFFICE_LOOKS, type Look, type LookId } from "./looks";
 import { renderLook } from "./render";
 
-const LOOKS: Record<LookId, () => Look> = { ...OFFICE_LOOKS, pawtaker, "pawtaker-close": pawtakerClose };
+const LOOKS: Record<LookId, () => Look> = { ...OFFICE_LOOKS, pawtaker, "pawtaker-close": pawtakerClose, bench };
 /** captionTop: the profile grid crops covers to 3:4, hiding y < 240, so covers need a lower caption. */
 export type StyleStillProps = { look: LookId; samples: number; scale: number; captionTop?: number };
 
@@ -18,6 +18,7 @@ const fell = oldPrint("normal", { weights: ["400"], subsets: ["latin"] }).fontFa
 const FONTS: Record<LookId, string> = {
   pawtaker: fell,
   "pawtaker-close": fell,
+  bench: fell,
   lamplight: typewriter("normal", { weights: ["400"], subsets: ["latin"] }).fontFamily,
   institution: mono("normal", { weights: ["500"], subsets: ["latin"] }).fontFamily,
   candlelit: serif("italic", { weights: ["600"], subsets: ["latin"] }).fontFamily,
@@ -30,6 +31,7 @@ const CAPTIONS: Record<LookId, { words: string[]; on: number; style: React.CSSPr
   candlelit: { words: ["Make", "a", "wish,", "darling."], on: 3, style: { fontSize: 80, color: "rgba(246,224,200,.78)" }, active: { color: "#ffc27d", textShadow: "0 0 30px rgba(255,120,50,.7)" } },
   pawtaker: { words: ["Every", "paw", "was", "a", "wish."], on: 4, style: { fontSize: 78, color: "rgba(248,226,200,.82)" }, active: { color: "#ff6a3d", textShadow: "0 0 28px rgba(255,60,20,.7)" } },
   "pawtaker-close": { words: ["He", "wants", "yours."], on: 2, style: { fontSize: 78, color: "rgba(240,228,206,.8)" }, active: { color: "#ffb060", textShadow: "0 0 28px rgba(255,130,50,.7)" } },
+  bench: { words: [], on: 0, style: {}, active: {} },
   inkblot: { words: ["DON'T", "SIGN", "ANYTHING"], on: 1, style: { fontSize: 76, color: "#f4f4f4", letterSpacing: "0.03em" }, active: { color: "#e3121d" } },
 };
 

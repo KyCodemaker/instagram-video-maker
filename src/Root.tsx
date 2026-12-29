@@ -21,7 +21,7 @@ export const RemotionRoot = () => {
         height={HEIGHT}
       />
       <Folder name="Finch-style-tests">
-        {(["lamplight", "institution", "candlelit", "inkblot", "pawtaker", "pawtaker-close"] as const).map((look) => (
+        {(["lamplight", "institution", "candlelit", "inkblot", "pawtaker", "pawtaker-close", "bench"] as const).map((look) => (
           <Still
             key={look}
             id={`Finch-${look}`}

@@ -62,7 +62,7 @@ const monkeyPaw = (folded: number[], furDown: boolean, seed: number): Paw => {
   };
   const flow = furDown ? -1 : 1;
   for (let i = 0; i < 1100; i++) {
-    const a = seeded(i, 1, seed + 50) * 6.283, y = -L - 0.1 + seeded(i, 2, seed + 50) * (L + 0.2), r = 0.084 * (y < -L ? Math.sqrt(Math.max(0.02, 1 - ((y + L) / 0.13) ** 2)) : 1);
+    const a = seeded(i, 1, seed + 50) * 6.283, y = -L - (furDown ? 0.1 : 0.01) + seeded(i, 2, seed + 50) * (L + (furDown ? 0.2 : 0.11)), r = 0.084 * (y < -L ? Math.sqrt(Math.max(0.02, 1 - ((y + L) / 0.13) ** 2)) : 1);
     strand(v(Math.sin(a) * r, y, Math.cos(a) * r * 0.8), v(Math.sin(a) * 0.4 + (seeded(i, 5, seed) - 0.5) * 0.7, flow, Math.cos(a) * 0.55 + (seeded(i, 6, seed) - 0.5) * 0.5), 0.055 + 0.065 * seeded(i, 3, seed + 50), 0.0075, 0.35 + 0.65 * seeded(i, 4, seed + 50));
   }
   for (let i = 0; i < 620; i++) { // over the back of the hand, fringing its edges
@@ -99,6 +99,8 @@ const wishLight = (folded: number[], seed: number, flame = false) => {
   return g;
 };
 
+/** Mange: 0 in the bald patches, 1 in the middle of a tuft. */
+const patch = (p: THREE.Vector3, f = 1) => c01((n3(p.x * 1.5 * f + 3, p.y * 1.5 * f, p.z * 1.5 * f) * 0.6 + n3(p.x * 4.1 * f, p.y * 4.1 * f + 7, p.z * 4.1 * f) * 0.4 - 0.4) * 5);
 /** Hair that grows out of a surface: each strand is rooted on a mesh point, combed by `comb`, and sags under its own weight. Old hair: fine, long, grey. */
 const grow = (geo: THREE.BufferGeometry, n: number, seed: number, w: number, comb: (p: THREE.Vector3, nrm: THREE.Vector3, r: number) => { dir: THREE.Vector3; len: number; sag?: number; tone?: number; wild?: number } | null) => {
   const lock = new THREE.ConeGeometry(w, 1, 3, 9), lp = lock.attributes.position; lock.translate(0, 0.49, 0);
@@ -195,21 +197,14 @@ const monkeyHead = (eye: number, dense: number) => {
       g.add(place(solid(T, ivory), q.add(v(0, up > 0 ? hgt * curl(Math.abs(q.x)) - 0.005 : -hgt - 0.012, fang ? 0.035 : 0)), [up > 0 ? 0.04 : -0.04, up > 0 ? t : -t, (up > 0 ? 0 : Math.PI) + (r - 0.5) * 0.2], 0.92 + 0.14 * r));
     }
   }
-  // thin old hair: combed back over the scalp, falling from the temples, a sage's beard. Nothing grows on the brow.
-  g.add(grow(geo, Math.round(dense * 0.42), 211, 0.0042, (q, n, r) => {
-    const ax = Math.abs(q.x), k = coat(q.x, q.y, q.z); if (k < 0.3) return null;
-    if (q.z > 0.02 && q.y > -0.12 && q.y < 0.4) return null; // brow, temples and eyes stay clear
-    if (q.y > 0.3) { // scalp
-      if (r > 0.3) return null; // parted, thin, falling to either side
-      const f = v(Math.sign(q.x + 0.05) * (0.55 + ax), -0.15, -0.7); f.addScaledVector(n, -f.dot(n)).normalize().addScaledVector(n, 0.1); return { dir: f, len: 0.62 + 0.55 * ax, sag: 0.95, tone: 1.1, wild: 0.5 };
-    }
-    if (q.y < -0.6 && q.z > 0) return r > 0.36 ? null : { dir: v(-q.x * 0.22, -1, 0.22), len: 0.2 + (r / 0.36) ** 2 * 1.15 * c01(1.15 - ax * 2.4), sag: 0.04, tone: 1.3, wild: 0.6 };
-    if (q.z > 0.25) return r > 0.12 ? null : { dir: n.clone().multiplyScalar(0.5).add(v(0, -0.9, 0)), len: 0.3, sag: 0.3 };
-    const f = v(q.x * 0.35, -1, -0.25); f.addScaledVector(n, -f.dot(n)).normalize().addScaledVector(n, 0.2); return { dir: f, len: 0.75 + 0.35 * c01(ax * 1.5 - 0.4), sag: 0.12, tone: 1.15 };
+  // an old animal's coat: tufts and bare patches, uneven everywhere. Nothing grows on the brow.
+  g.add(grow(geo, Math.round(dense * 0.75), 211, 0.0052, (q, n, r) => {
+    const ax = Math.abs(q.x), k = coat(q.x, q.y, q.z); if (k < 0.3 || (q.z > 0.02 && q.y > -0.12 && q.y < 0.4)) return null;
+    const m = patch(q, q.y > 0.3 ? 2.3 : 1.7), chin = q.y < -0.55 && q.z > 0;
+    const top = q.y > 0.3; if (r > (chin ? 0.1 + 0.4 * m : top ? 0.02 + 0.5 * m * m : 0.06 + 0.94 * m)) return null;
+    const f = q.y > 0.3 ? v(q.x * 0.8, 0.05, -1) : v(q.x * 0.5, -1, chin ? 0.25 : -0.45); f.addScaledVector(n, -f.dot(n)).normalize().addScaledVector(n, top ? 0.1 : 0.28);
+    return { dir: f, len: top ? 0.12 + 0.26 * m : chin ? 0.12 + 0.42 * m * (0.4 + r) : 0.18 + 0.36 * m, sag: 0.35, tone: 0.75 + 0.5 * m, wild: top ? 0.8 : 1.3 };
   }));
-  // neck and mane
-  const nape = net([-1.5, -1.9, -1.6], [1.5, 1.0, 0.5], 0.05, (x, y, z) => smin(ell(x, y, z, [0, 0.02, -0.55], [0.7, 0.8, 0.66]), ell(x, y, z, [0, -1.0, -0.5], [0.66, 0.85, 0.6]), 0.3));
-  g.add(solid(nape, leather("#1d1613", 0.8)), grow(nape, Math.round(dense * 0.45), 223, 0.0048, (q, n) => ({ dir: n.clone().multiplyScalar(0.22).add(v(q.x * 0.18, -1.1, 0)), len: 1.0 + 0.5 * c01(-q.y), sag: 0.06 })));
   return g;
 };
 
@@ -258,43 +253,57 @@ const axe = (haft: number, heat: number) => {
 /** Everything he wears is measured in head units, with the helm at 0. */
 const giant = (o: { axeAt: V3; axeRot: V3; grip: number; eye: number; heat: number; dense: number }) => {
   const g = new THREE.Group();
-  const torso: SDF.SdfFn = (x, y, z) => {
-    let d = SDF.sdOvalCapsule(x, y, z, 0, -3.1, -0.3, 0, -8, -0.3, 1.75, 1.7, 0.72);
-    d = smin(d, cap(Math.abs(x), y, z, [0.35, -1.35, -0.55], [1.9, -1.8, -0.5], 0.5, 0.5), 0.35); // stooped neck and shoulders
-    return smin(d, cap(Math.abs(x), y, z, [0.4, -1.75, -0.4], [2.2, -2.3, -0.35], 0.66, 0.72), 0.4);
-  };
   const mantle: SDF.SdfFn = (x, y, z) => {
-    let d = torso(x, y, z) - 0.17;
-    d = smin(d, ell(Math.abs(x), y, z, [2.35, -2.45, -0.3], [0.8, 0.85, 0.85]), 0.35);
-    return smax(d, -(y + 3.5 + 0.3 * Math.sin(x * 3.1)), 0.15) + 0.06 * (n3(x * 2, y * 2, z * 2) - 0.5);
+    const ax = Math.abs(x);
+    let d = smin(ell(x, y, z, [0, -3.2, -0.65], [1.38, 1.7, 0.78]), SDF.sdOvalCapsule(x, y, z, 0, -4.6, -0.7, 0, -9, -0.6, 0.72, 1.1, 0.7), 0.35);
+    d = smin(d, cap(x, y, z, [0, -0.5, -0.72], [0, -1.9, -0.6], 0.46, 0.56), 0.35); // neck
+    d = smin(d, cap(ax, y, z, [0.3, -1.62, -0.75], [2.15, -2.0, -0.6], 0.44, 0.42), 0.3); // hunched shoulders
+    d = smin(d, ell(ax, y, z, [2.35, -2.35, -0.55], [0.56, 0.72, 0.56]), 0.18);
+    d = smin(d, ell(ax, y, z, [0.74, -2.65, -0.1], [0.68, 0.42, 0.26]), 0.2); // wasted chest
+    d = smin(d, cap(ax, y, z, [0.14, -2.12, 0.1], [1.75, -1.86, -0.2], 0.06, 0.07), 0.16); // collarbones
+    d = smin(d, cap(ax, y, z, [0.42, -0.95, -0.38], [0.15, -2.05, 0.06], 0.085, 0.07), 0.12); // cords of the neck
+    const side = c01((2.85 + 0.2 * ax + y) * -3) * c01((y + 5.2) * 2) * c01((z + 0.7) * 2);
+    d -= 0.13 * Math.pow(Math.max(0, Math.sin((y - 0.32 * ax) * 11.5)), 1.5) * side * c01((ax - 0.12) * 5); // ribs
+    d += 0.05 * Math.exp(-((x / 0.09) ** 2)) * c01((-2.2 - y) * 3) * c01((y + 4.6) * 2) * c01(z * 3); // breastbone
+    return d + 0.045 * (n3(x * 3, y * 3, z * 3) - 0.5) + 0.018 * (n3(x * 11, y * 11, z * 11) - 0.5);
   };
-  // hide body under the pelts: fur and leather only
-  g.add(solid(net([-3.4, -8.4, -2], [3.4, -0.9, 1.6], 0.085, torso), leather("#1a1412", 0.7)));
-  // pelts, then paw upon paw sewn over them
-  const fur = net([-3.7, -4.1, -1.9], [3.7, -0.8, 1.7], 0.085, mantle);
-  g.add(solid(fur, leather("#20140d", 0.95)));
-  g.add(grow(fur, Math.round(o.dense * 0.6), 81, 0.006, (q, n) => { const f = v(q.x * 0.3, -1, 0.1); f.addScaledVector(n, -f.dot(n)).normalize().addScaledVector(n, 0.2); return { dir: f, len: 1.0, sag: 0.3, tone: 0.6, wild: 1 }; }));
+  const weather = (geo: THREE.BufferGeometry) => { // the same old skin as his face
+    const p = geo.attributes.position, c = new Float32Array(p.count * 3), o = new THREE.Color(), a = new THREE.Color("#2b211e"), b = new THREE.Color("#4f3a32");
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = n3(x * 3, y * 3, z * 3); o.copy(a).lerp(b, 0.7 * k + 0.4 * c01((n3(x * 6 + 4, y * 6, z * 6) - 0.66) * 7)).multiplyScalar(0.55 + 0.75 * n3(x * 9, y * 9, z * 9)); c.set([o.r, o.g, o.b], i * 3); }
+    geo.setAttribute("color", new THREE.BufferAttribute(c, 3)); const m = leather("#ffffff", 0.68); m.vertexColors = true; m.clearcoat = 0; m.bumpScale = 1.6; return solid(geo, m);
+  };
+  /** Fur thick on the shoulders, neck and outer arm, worn away on the chest, and never even. */
+  const mangy = (geo: THREE.BufferGeometry, n: number, seed: number, cover: (p: THREE.Vector3) => number) => grow(geo, n, seed, 0.0085, (q, nn, r) => {
+    const m = patch(q, 0.8), w = cover(q), keep = c01(m * (0.25 + w) + (w - 0.55) * 0.9); if (r > keep) return null;
+    const f = v(q.x * 0.22, -1, 0.05); f.addScaledVector(nn, -f.dot(nn)).normalize().addScaledVector(nn, 0.38);
+    return { dir: f, len: 0.14 + 0.5 * keep * (0.45 + 0.55 * w), sag: 0.35, tone: 0.45 + 0.5 * m, wild: 1.5 };
+  });
+  const hull = net([-3.2, -8.4, -2], [3.2, -0.1, 0.9], 0.052, mantle);
+  g.add(weather(hull), mangy(hull, Math.round(o.dense * 1.3), 81, (q) => Math.max(c01((Math.abs(q.x) - 1.15) * 1.1) * c01((q.y + 4.2) * 1.2), c01((-0.35 - q.z) * 1.6), 0.7 * c01((-1.75 - q.y) * -4) * c01((Math.abs(q.x) - 0.3) * 4))));
   const kinds = [monkeyPaw([3], false, 1), monkeyPaw([0, 1], false, 2), monkeyPaw([0, 1, 2], false, 3)], sets: Inst[][] = [[], [], []];
   const cord: THREE.BufferGeometry[] = [];
-  for (let r = 0; r < 4; r++) for (let i = -4; i <= 4; i++) {
-    const a = ((i + (r % 2) * 0.5) / 4) * 1.3, y = -1.72 - r * 1.02 - 0.12 * Math.abs(Math.sin(a)); if ((r % 2 && i === 4) || (r === 0 && i === 0)) continue; // leave room for his beard
-    const anchor = v(Math.sin(a) * 2.4, y - 0.2, -0.3), from = v(Math.sin(a) * 4.4, y + 0.7, 0.4 + Math.cos(a) * 3.6), q = land(mantle, from, anchor.sub(from).normalize()); if (!q) continue;
-    const e = 0.06, nrm = v(mantle(q.x + e, q.y, q.z) - mantle(q.x - e, q.y, q.z), mantle(q.x, q.y + e, q.z) - mantle(q.x, q.y - e, q.z), mantle(q.x, q.y, q.z + e) - mantle(q.x, q.y, q.z - e)).normalize();
-    nrm.y *= 0.45; nrm.normalize();
-    const up = v(0, 1, 0).addScaledVector(nrm, -nrm.y).normalize(), right = new THREE.Vector3().crossVectors(up, nrm), t = seeded(i + 9, r, 23), s = 1.62 + t * 0.24;
-    const m = new THREE.Matrix4().makeBasis(right, up, nrm).setPosition(q.addScaledVector(nrm, 0.3 + (3 - r) * 0.1)).multiply(xf(v(0, 0, 0), [0.08, (t - 0.5) * 0.5, Math.PI + (seeded(i + 9, r, 29) - 0.5) * 0.4], s));
-    const kind = (i + 9 + r * 2) % 3; sets[kind].push({ m });
-    for (let w = 0; w < 3; w++) { const T = new THREE.TorusGeometry(0.108, 0.011, 7, 28); T.rotateX(Math.PI / 2 + 0.1 * (w % 2 ? 1 : -1)); T.scale(1, 1, 0.86); T.translate(0, -0.13 + w * 0.024, 0); T.applyMatrix4(m); cord.push(T); }
-  }
+  /** Trophies on a rope: it runs shoulder to shoulder, sags, and every paw hangs straight down from it. */
+  const string = (w: number, y0: number, sag: number, at: number[], size: number, id: number) => {
+    const pts = Array.from({ length: 41 }, (_, i) => { const t = -1 + i / 20, y = y0 - sag * Math.pow(1 - t * t, 1.15), q = land(mantle, v(t * w, y, 4), v(0, 0, -1)); return q ? q.add(v(0, 0, 0.09)) : v(t * w, y, -0.3); });
+    for (let i = 1; i < 40; i++) pts[i].z = Math.max(pts[i].z, (pts[i - 1].z + pts[i + 1].z) / 2);
+    const over = (x: number, z: number) => { const q = land(mantle, v(x, 1, z), v(0, -1, 0)); return q ? q.add(v(0, 0.05, 0)) : v(x, y0, z); }; // up and over the shoulders
+    pts.splice(0, 2, over(-w * 0.93, -0.95), over(-w * 0.96, -0.5)); pts.splice(-2, 2, over(w * 0.96, -0.5), over(w * 0.93, -0.95));
+    const line = new THREE.CatmullRomCurve3(pts);
+    for (let k = 0; k < 3; k++) cord.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 220 }, (_, i) => { const u = i / 219, a = u * 95 + k * 2.094; return line.getPoint(u).add(v(0, Math.cos(a) * 0.03, Math.sin(a) * 0.03)); })), 440, 0.032, 6));
+    at.forEach((t, i) => {
+      const q = line.getPoint((t + 1) / 2), s = size * (0.9 + 0.22 * seeded(i, id, 23)), kind = (i * 2 + id) % 3, yaw = Math.atan2(q.x * 0.35, 1.2) + (seeded(i, id, 24) - 0.5) * 0.5;
+      let lean = 0.05; for (let h = 0.3; h < 1.1; h += 0.1) { const b = land(mantle, v(q.x, q.y - h * s, 4), v(0, 0, -1)); if (b) lean = Math.max(lean, Math.atan2(b.z + 0.17 * s - q.z - 0.06, h * s)); } // it rests on his skin, never inside it
+      const m = xf(q.clone().add(v(0, -0.22 * s, 0.08)), [-Math.min(0.75, lean), yaw, Math.PI + (seeded(i, id, 29) - 0.5) * 0.3], s);
+      sets[kind].push({ m });
+      for (let k = 0; k < 5; k++) { const T = new THREE.TorusGeometry(0.1, 0.013, 7, 24); T.rotateX(Math.PI / 2 + 0.22 * (k % 2 ? 1 : -1)); T.translate(0, -0.15 + k * 0.021, 0); T.applyMatrix4(m); cord.push(T); }
+      const L = new THREE.TorusGeometry(0.085, 0.016, 7, 24); L.rotateY(Math.PI / 2); L.translate(q.x, q.y, q.z); cord.push(L);
+    });
+  };
+  string(2.0, -1.6, 0.75, [-0.8, -0.56, -0.32, 0.3, 0.54, 0.78], 1.3, 1);
+  string(2.3, -1.95, 1.75, [-0.62, -0.4, -0.13, 0.13, 0.4, 0.62], 1.4, 2);
   const hm = hideMat(), fm = furMat(); hm.color.set("#a3928c"); fm.color.set("#75604e"); sets.forEach((l, i) => g.add(many(kinds[i].hide, hm, l), many(kinds[i].fur, fm, l)));
-  g.add(solid(mergeGeometries(cord)!, cloth("#4a0a0c", 2, 0.75)));
-  const F = monkeyHead(o.eye, Math.round(o.dense * 0.75)); F.scale.setScalar(1.2); F.rotation.set(0.1, 0, -0.03); g.add(F);
-  // wish-lights stand along both shoulders
-  const lit = [wishLight([], 11), wishLight([0], 12), wishLight([0, 1], 13), wishLight([0, 1, 2], 14)];
-  for (let i = 0; i < 12; i++) {
-    const s = i % 2 ? 1 : -1, k = Math.floor(i / 2) / 5, q = land(mantle, v(s * (1.3 + 1.75 * k), 1.5, -0.25 - 0.5 * seeded(i, 3, 93)), v(0, -1, 0)); if (!q) continue;
-    g.add(place(lit[(i * 3 + (i >> 2)) % 4].clone(), q.add(v(0, 0.3, 0)), [0.05, -s * 0.12 + (seeded(i, 4, 93) - 0.5) * 0.7, -s * (0.03 + 0.12 * k)], 1.0 + 0.3 * seeded(i, 5, 93)));
-  }
+  g.add(solid(mergeGeometries(cord)!, cloth("#5b4d3a", 3, 0.9)));
+  const F = monkeyHead(o.eye, Math.round(o.dense * 0.75)); F.scale.setScalar(1.2); F.rotation.set(0.1, 0, -0.03); F.position.set(0, -0.42, 0.3); g.add(F);
   // axe and the fist round it
   const A = new THREE.Group(); const ax = axe(14, o.heat); ax.scale.setScalar(0.82); A.add(ax);
   const fist = net([-0.75, -0.62, -0.75], [0.75, 0.72, 0.75], 0.03, (x, y, z) => {
@@ -306,11 +315,13 @@ const giant = (o: { axeAt: V3; axeRot: V3; grip: number; eye: number; heat: numb
   A.add(place(solid(fist, leather("#1c1310", 0.5)), v(0, o.grip, 0)));
   A.position.set(...o.axeAt); A.rotation.set(...o.axeRot); A.updateMatrix(); g.add(A);
   const hand = v(0, o.grip, -0.35).applyMatrix4(A.matrix), side = Math.sign(o.axeAt[0]) || 1;
-  const sh: V3 = [side * 2.6, -2.7, -0.3], el: V3 = [side * 3.3, Math.min(hand.y - 0.5, -4.4), 0.5], wr: V3 = [hand.x, hand.y, hand.z];
-  const armS: SDF.SdfFn = (x, y, z) => smin(cap(x, y, z, sh, el, 0.74, 0.6), cap(x, y, z, el, wr, 0.62, 0.36), 0.15) + 0.04 * (n3(x * 3, y * 3, z * 3) - 0.5);
+  const sh: V3 = [side * 2.4, -2.45, -0.55], el: V3 = [side * 3.3, Math.min(hand.y - 0.5, -4.4), 0.5], wr: V3 = [hand.x, hand.y, hand.z];
+  const armS: SDF.SdfFn = (x, y, z) => smin(cap(x, y, z, sh, el, 0.47, 0.34), cap(x, y, z, el, wr, 0.36, 0.25), 0.1) + 0.04 * (n3(x * 3, y * 3, z * 3) - 0.5);
   const lo = [0, 1, 2].map((i) => Math.min(sh[i], el[i], wr[i]) - 0.9) as V3, hi = [0, 1, 2].map((i) => Math.max(sh[i], el[i], wr[i]) + 0.9) as V3;
-  g.add(solid(net(lo, hi, 0.07, armS), leather("#241812", 0.7)));
-  for (let i = 0; i < 5; i++) { const t = 0.42 + i * 0.12, c = v(...el).lerp(v(...wr), t), r = solid(new THREE.CylinderGeometry(0.6 - t * 0.22, 0.62 - t * 0.22, 0.1, 28, 1), leather("#4a2c1a", 0.7)); r.position.copy(c); r.quaternion.setFromUnitVectors(v(0, 1, 0), v(...wr).sub(v(...el)).normalize()); g.add(r); }
+  const armG = net(lo, hi, 0.055, armS); g.add(weather(armG), mangy(armG, Math.round(o.dense * 0.45), 91, () => 0.75));
+  const off: V3[] = [[-side * 2.4, -2.45, -0.55], [-side * 2.95, -4.7, -0.5], [-side * 2.6, -7.2, 0.4]], offG = net([-side * 2.7 - 1.1, -7.8, -1.4], [-side * 2.7 + 1.1, -1.8, 1.1], 0.06, (x, y, z) => smin(cap(x, y, z, off[0], off[1], 0.47, 0.34), cap(x, y, z, off[1], off[2], 0.36, 0.25), 0.1) + 0.04 * (n3(x * 3, y * 3, z * 3) - 0.5));
+  g.add(weather(offG), mangy(offG, Math.round(o.dense * 0.45), 97, () => 0.75));
+  for (let i = 0; i < 5; i++) { const t = 0.42 + i * 0.12, c = v(...el).lerp(v(...wr), t), r = solid(new THREE.CylinderGeometry(0.41 - t * 0.12, 0.42 - t * 0.12, 0.1, 28, 1), leather("#4a2c1a", 0.7)); r.position.copy(c); r.quaternion.setFromUnitVectors(v(0, 1, 0), v(...wr).sub(v(...el)).normalize()); g.add(r); }
   return g;
 };
 
@@ -419,7 +430,7 @@ export const pawtaker = (): Look => {
   rainforest(scene, [{ c: [-17, -1, -50], r: [13, 9, 9], n: 330 }, { c: [18, -1, -56], r: [13, 11, 10], n: 360 }, { c: [1, -1.5, -66], r: [22, 8.5, 9], n: 460 }, { c: [-24, -1, -84], r: [20, 21, 12], n: 420 }, { c: [27, -1, -92], r: [19, 25, 12], n: 420 }]);
   scene.add(place(stack(3, 2.1, 13), v(-8.6, -0.5, -39)), place(stack(8, 1.5, 9), v(-11.6, -0.5, -34)), place(stack(5, 1.7, 8), v(11.5, -0.5, -45)));
   // him
-  const S = 4.3, at = v(2.6, 27.5, -82);
+  const S = 4.3, at = v(2.6, 30, -82);
   scene.add(place(giant({ axeAt: [-3.0, -0.75, 1.5], axeRot: [0, 0.35, 0.14], grip: -3.2, eye: 2.6, heat: 0.12, dense: 22000 }), at, [0.12, -0.08, 0.04], S));
   // the ledge we stand on
   const ledge: SDF.SdfFn = (x, y, z) => SDF.sdRoundBox(x + 0.6 * Math.sin(z * 0.4), y, z, -1.3, 4.6, 12, 2.0 + 0.09 * z, 2.0, 7.6, 0.6) + erode(x, y, z, 0.22, 0.75) + 0.16 * (n3(x * 1.1, y * 1.1, z * 1.1) - 0.5);
@@ -443,14 +454,15 @@ export const pawtakerClose = (): Look => {
   const b = base(MIST, 0.04, 44, v(-0.6, 2.0, 7.4), v(0.05, 2.95, -1), "#dbe8ea", 1.35);
   const { scene } = b; overcast(scene, 1.0);
   jungle(scene, "#b9c6bf", "#9fb2b0", 0, false);
-  scene.add(place(giant({ axeAt: [-3.3, -2.2, 0.8], axeRot: [-0.05, 2.7, 0.1], grip: -3.4, eye: 2.4, heat: 0.12, dense: 38000 }), v(0.4, 4.3, -4.2), [0.24, -0.1, 0.09], 1.42));
+  scene.add(place(giant({ axeAt: [-3.3, -2.2, 0.8], axeRot: [-0.05, 2.7, 0.1], grip: -3.4, eye: 2.4, heat: 0.12, dense: 38000 }), v(0.35, 5.2, -4.3), [0.22, -0.1, 0.09], 1.42));
   hero(scene, v(0.6, groundY(0.6, 0.0) + 0.01, 0.0), 0.1, 1.15, 0.9);
-  canopy(scene, [[-6.4, -13, 9], [-3.9, -16, 10.5], [5.2, -14, 9.5], [7.6, -12, 8.5], [2.4, -18, 11], [-8.5, -17, 11]]);
-  scene.add(place(fogCard("#b2c3c1", 22, 12, 0.7, 4), v(0, 4.5, -9)), place(fogCard("#a9bbb8", 11, 2.4, 0.55, 5), v(0.2, 0.55, -0.9)), place(fogCard("#b2c3c1", 7, 1.8, 0.35, 3), v(-2.2, 0.9, 0.6)), place(fogCard("#b2c3c1", 7, 1.8, 0.35, 7), v(2.8, 1.5, -0.4)));
+  canopy(scene, [[-6.4, -13, 9], [-3.9, -16, 10.5], [5.2, -14, 9.5], [7.6, -12, 8.5], [2.4, -18, 11], [-8.5, -17, 11], [-5, -12, 5], [4.4, -12, 5.2], [-2.8, -13, 5.6], [2.5, -13, 5.4], [7, -11, 5], [-7.5, -11, 5.2], [0, -14, 6]]);
+  scene.add(place(fogCard("#b2c3c1", 22, 12, 0.7, 4), v(0, 4.5, -9)), place(fogCard("#a9bbb8", 11, 1.9, 0.55, 5), v(0.2, 0.35, -0.9)), place(fogCard("#b2c3c1", 7, 1.8, 0.35, 3), v(-2.2, 0.9, 0.6)), place(fogCard("#b2c3c1", 7, 1.5, 0.3, 7), v(3.0, 0.7, -0.4)));
   return {
     ...b, focus: v(0.2, 3.4, -1.6), aperture: 0.025, domeUp: 0.4,
     areas: [
       spot(scene, "#dcebee", 620, v(-3.5, 11, 1.5), v(0.3, 3.6, -3.6), 0.6, 1.6, 1),
+      spot(scene, "#cfe0e2", 260, v(5, 7, 3), v(1.6, 2.2, -2.6), 0.4, 1.4, 1, 1024),
       spot(scene, "#9fc0c4", 260, v(6, 9, -8), v(0.3, 3.6, -4), 0.6, 1.2, 1, 1024),
     ],
     exposure: 0.98, bloom: 0.07, saturation: 0.92, tint: [0.97, 1.01, 1.02], shadowTint: [0.004, 0.012, 0.014], keepRed: 0.5, grain: 0.035, vignette: 0.3,

@@ -21,6 +21,15 @@ Composition `PawtakerTeaser`, code and sound script in `src/videos/pawtaker-teas
 3. 3.8 to 4.7 s: close on his face. He blinks, tilts his head, and his eyes drop.
 4. 4.7 to 8 s: the lantern hand he is looking at. "He wants yours." His eyes come up to the viewer, he blows the candles out, and in the dark: "What would you wish for?" His eyes shut, which loops into the first frame.
 
+Feedback on the teaser: the ending confuses people who don't know the idea yet, so the next version must explain the paw and the wish before it asks for one. Hold the current cut until then. Sound direction: soft, crunchy grass and mist that deadens everything; no echo, no hiss, no loud footsteps.
+
+## What to make first (ideas, nothing decided)
+- **Every Paw Was a Wish:** each reel tells how one paw ended up on his cloak: a person, a wish, a catch.
+- **Three Paws:** three wishes on offer, viewers pick 1, 2 or 3, and the next reel plays out the winner.
+- **Outsmart the Paw:** you word a wish and the game hunts for the loophole. Best fit for the browser game.
+- **The Empty Chair:** one continuing story about a person only the hero remembers.
+- Earlier wish ideas that could each be a paw: The Night Shift (paid to sleep), He Never Leaves (a copy of him stays each morning), Nine Feet Away (a soulmate app), Never Wrong (everything you say comes true), One More Call (phone someone you lost).
+
 ## Saved for later worlds
 - The Drowned Jarl, The Hollow King, The Antler Saint, The Chained Smith
 

@@ -18,7 +18,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const vec = (a: number[], b: number[], t: number) => new THREE.Vector3(mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t));
 
 const build = (canvas: HTMLCanvasElement, samples: number, scale: number) => {
-  const L = pawtakerClose(), { scene, camera } = L;
+  const L = pawtakerClose(true), { scene, camera } = L;
   const get = <T extends THREE.Object3D>(n: string) => scene.getObjectByName(n) as T;
   const all = (n: string) => { const o: THREE.Mesh[] = []; scene.traverse((x) => { if (x.name === n) o.push(x as THREE.Mesh); }); return o; };
   scene.updateMatrixWorld(true);
@@ -50,14 +50,18 @@ const build = (canvas: HTMLCanvasElement, samples: number, scale: number) => {
     WIND.amt.value = 0.1; WIND.t.value = s * 1.4;
     // hero: steps are tied to the distance covered, so his feet never skate
     const u = Math.min(1, f / 50), go = u < 0.75 ? u : 0.75 + 0.25 * (1 - (1 - (u - 0.75) / 0.25) ** 2) * 0.5 + 0.25 * ((u - 0.75) / 0.25) * 0.5;
-    const D = 1.9, z = D * (1 - go), x = 0.6 - 0.25 * (1 - go), ph = (D * go / 0.8) * Math.PI * 2, wk = 1 - ease(f, 42, 53);
+    const D = 1.9, z = D * (1 - go), x = 0.6 - 0.25 * (1 - go), ph = (D * go / 0.95) * Math.PI * 2, wk = 1 - ease(f, 42, 53);
     for (const [n, k] of [["L", 0], ["R", Math.PI]] as const) {
-      const r = n === "L" ? -1 : 1, swing = 0.4 * Math.sin(ph + k) + r * 0.2;
-      get(`hip${n}`).rotation.x = swing * wk; get(`knee${n}`).rotation.x = -0.75 * Math.max(0, Math.cos(ph + k)) * wk;
+      const r = n === "L" ? -1 : 1, lift = Math.max(0, Math.cos(ph + k)), swing = 0.5 * Math.sin(ph + k) + 0.3 * lift * lift + r * 0.2;
+      get(`hip${n}`).rotation.x = swing * wk; get(`knee${n}`).rotation.x = -(0.08 + 1.15 * lift) * wk;
     }
+    // the free arm swings against the leg on its own side; the elbow folds on the way forward
+    const sw = Math.sin(ph); get("armR").rotation.set((0.42 * sw + 0.05) * wk, 0, 0.05 * wk); get("foreR").rotation.x = (0.15 + 0.3 * Math.max(0, sw)) * wk;
+    // his hips sink as his legs spread, so the planted foot stays on the ground
+    const sink = 0.483 * (1 - Math.cos(0.5 * Math.sin(ph))) * wk;
     const breath = Math.sin(s * 3.1);
-    hero.position.set(x, groundY(x, z) + 0.01 + 0.034 * Math.abs(Math.cos(ph)) * wk + 0.003 * breath, z);
-    hero.rotation.set(-0.05 * wk + 0.035 * ease(f, 62, 90), mix(-0.13, 0.1, ease(f, 36, 56)) + 0.1 * Math.sin(ph) * wk, 0.035 * Math.sin(ph) * wk);
+    hero.position.set(x, groundY(x, z) + 0.01 - sink + 0.003 * breath, z);
+    hero.rotation.set(-0.07 * wk + 0.035 * ease(f, 62, 90), mix(-0.13, 0.1, ease(f, 36, 56)) + 0.09 * Math.sin(ph) * wk, 0.03 * Math.cos(ph) * wk);
     lantern.rotation.set(0.16 * Math.sin(ph * 2) * wk + 0.03 * Math.sin(s * 4), 0, 0.14 * Math.sin(ph) * wk + 0.04 * Math.sin(s * 3.3));
     (hero.userData.wave as (w: number) => void)(s * 5.5);
     hero.updateMatrixWorld(true); const lamp = hero.localToWorld(lampLocal.clone());

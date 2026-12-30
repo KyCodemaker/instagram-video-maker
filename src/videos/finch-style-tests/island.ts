@@ -77,7 +77,8 @@ export const tufts = (g: THREE.BufferGeometry, count: number, size: number, f: n
 };
 
 /** Adventurer: hood down, pack and bedroll, lantern held out in the left hand. One unit tall, facing -Z. */
-export const adventurer = (cloak: string, lift: number) => {
+/** rig: the free arm becomes its own shoulder and elbow, so it can swing. */
+export const adventurer = (cloak: string, lift: number, rig = false) => {
   const g = new THREE.Group();
   const co = cloth(cloak, 3, 0.7), lea = leather("#3a2113", 0.6), tr = cloth("#1c1a17", 3), skin = matte("#9c6b4c", 0.55), hair = leather("#1b100a", 0.6), brass = metal("#b98a45", 0.35);
   const elbow: V3 = [-0.22, 0.62 + lift * 0.05, -0.06], wrist: V3 = [-0.27, 0.6 + lift * 0.2, -0.22];
@@ -87,10 +88,18 @@ export const adventurer = (cloak: string, lift: number) => {
     d += 0.007 * Math.sin(Math.atan2(x, z) * 9 + y * 6) * Math.max(0, 0.68 - y) * 3.4;
     d = Math.max(d, 0.34 + 0.015 * Math.sin(Math.atan2(x, z) * 5) - y);
     d = smin(d, smin(cap(x, y, z, [-0.125, 0.755, 0], elbow, 0.045, 0.037), cap(x, y, z, elbow, wrist, 0.036, 0.03), 0.01), 0.02);
-    d = smin(d, smin(cap(x, y, z, [0.125, 0.755, 0], [0.175, 0.58, 0.03], 0.045, 0.037), cap(x, y, z, [0.175, 0.58, 0.03], [0.17, 0.45, -0.05], 0.036, 0.03), 0.01), 0.02);
+    if (rig) d = smin(d, ell(x, y, z, [0.122, 0.752, 0], [0.045, 0.045, 0.045]), 0.02);
+    else d = smin(d, smin(cap(x, y, z, [0.125, 0.755, 0], [0.175, 0.58, 0.03], 0.045, 0.037), cap(x, y, z, [0.175, 0.58, 0.03], [0.17, 0.45, -0.05], 0.036, 0.03), 0.01), 0.02);
     // hood bunched on the shoulders
     return smin(d, ell(x, y, z, [0, 0.8, 0.055], [0.1, 0.05, 0.075]), 0.03);
   }), co));
+  const fore = new THREE.Group();
+  if (rig) {
+    const arm = new THREE.Group(); arm.name = "armR"; arm.position.set(0.125, 0.755, 0); fore.name = "foreR"; fore.position.set(0.05, -0.175, 0.03);
+    arm.add(solid(net([-0.06, -0.24, -0.06], [0.12, 0.06, 0.09], 0.0075, (x, y, z) => cap(x, y, z, [0, 0, 0], [0.05, -0.175, 0.03], 0.045, 0.038)), co));
+    fore.add(solid(net([-0.06, -0.19, -0.15], [0.06, 0.06, 0.06], 0.0075, (x, y, z) => cap(x, y, z, [0, 0, 0], [-0.005, -0.13, -0.08], 0.0375, 0.03)), co));
+    arm.add(fore); g.add(arm);
+  }
   for (const s of [-1, 1]) {
     const f = s * 0.085;
     const hip = new THREE.Group(), leg = new THREE.Group(), knee = new THREE.Group(), boot = new THREE.Group(), kz = f * 0.72; // so he can walk
@@ -102,6 +111,7 @@ export const adventurer = (cloak: string, lift: number) => {
   const ball = (m: THREE.Material, s: V3, p: V3) => { const o = solid(new THREE.SphereGeometry(1, 28, 20), m); o.scale.set(...s); o.position.set(...p); g.add(o); };
   ball(skin, [0.06, 0.078, 0.07], [0, 0.915, -0.012]);
   ball(skin, [0.026, 0.026, 0.028], [wrist[0], wrist[1], wrist[2] - 0.015]); ball(skin, [0.024, 0.034, 0.028], [0.169, 0.425, -0.06]);
+  if (rig) { const h = g.children[g.children.length - 1]; fore.add(h); h.position.sub(v(0.175, 0.58, 0.03)); }
   g.add(solid(net([-0.12, 0.8, -0.12], [0.12, 1.04, 0.15], 0.006, (x, y, z) => {
     let d = ell(x, y, z, [0, 0.936, 0.008], [0.073, 0.078, 0.079]);
     d = smax(d, -(y - 0.87 + (z - 0.02) * 0.3), 0.01);

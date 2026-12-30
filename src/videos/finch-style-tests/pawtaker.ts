@@ -364,8 +364,8 @@ const torch = (scene: THREE.Scene, at: THREE.Vector3, h: number, yaw: number, s:
   g.add(place(wishLight(folded, 21), v(0, h + 0.36 * s, 0), [0, 0, 0], s)); scene.add(place(g, at, [0.02, yaw, 0.05]));
   const k = new THREE.SpotLight("#ffb070", 26, 0, 0.32, 0.8, 2); k.position.copy(at).add(v(0.9, h + 1.9, 3.2)); k.target.position.copy(at).add(v(0, h + 0.6, 0)); k.name = "torchlight"; scene.add(k, k.target);
 };
-const hero = (scene: THREE.Scene, at: THREE.Vector3, yaw: number, s: number, lift: number) => {
-  const a = adventurer("#3b3524", lift); a.name = "hero"; scene.add(place(a, at, [0, yaw, 0], s)); a.updateMatrixWorld();
+const hero = (scene: THREE.Scene, at: THREE.Vector3, yaw: number, s: number, lift: number, rig = false) => {
+  const a = adventurer("#3b3524", lift, rig); a.name = "hero"; scene.add(place(a, at, [0, yaw, 0], s)); a.updateMatrixWorld();
   return a.localToWorld((a.userData.lamp as THREE.Vector3).clone());
 };
 
@@ -399,14 +399,14 @@ export const pawtaker = (): Look => {
   };
 };
 /** 6. He bends down to see who lit a lantern. */
-export const pawtakerClose = (): Look => {
+export const pawtakerClose = (rig = false): Look => {
   const b = base("#120605", 0.032, 44, v(-0.6, 2.0, 7.4), v(0.05, 2.95, -1), "#5a8a80", 0.5);
   const { scene } = b;
   jungle(scene, "#d0121a", "#ff5a1e", 0, false);
   const him = giant({ axeAt: [-2.2, -2.2, 1.9], axeRot: [-0.05, -0.35, 0.16], grip: -3.4, eye: 2.4, heat: 2.4, dense: 38000 }); him.name = "giant";
   scene.add(place(him, v(0.4, 4.3, -4.2), [0.24, -0.1, -0.05], 1.42));
   torch(scene, v(-1.0, 0.08, 1.6), 0.6, 0.2, 1.0, [0]);
-  const lamp = hero(scene, v(0.6, groundY(0.6, 0.0) + 0.01, 0.0), 0.1, 1.15, 1.4);
+  const lamp = hero(scene, v(0.6, groundY(0.6, 0.0) + 0.01, 0.0), 0.1, 1.15, 1.4, rig);
   const back = fogCard("#7a2414", 20, 12, 0.7, 4), low = fogCard("#3a2a20", 9, 2.4, 0.4, 5), motes = dust(130, v(0, 3, -0.6), v(5, 5, 4), "#ffb070", 0.006), lurker = stalker();
   back.name = "fogBack"; low.name = "fogLow"; motes.name = "motes"; lurker.name = "lurker";
   scene.add(place(back, v(0, 4, -9)), place(low, v(0.3, 0.5, 0.0)), motes, place(lurker, v(3.2, 0.2, -7), [0, -0.8, 0], 1.6));

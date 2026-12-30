@@ -10,7 +10,7 @@ import { bench, pawtaker, pawtakerClose } from "./pawtaker";
 import { OFFICE_LOOKS, type Look, type LookId } from "./looks";
 import { renderLook } from "./render";
 
-const LOOKS: Record<LookId, () => Look> = { ...OFFICE_LOOKS, pawtaker, "pawtaker-close": pawtakerClose, bench };
+const LOOKS: Record<LookId, () => Look> = { ...OFFICE_LOOKS, pawtaker, "pawtaker-close": () => pawtakerClose(), bench };
 /** captionTop: the profile grid crops covers to 3:4, hiding y < 240, so covers need a lower caption. */
 export type StyleStillProps = { look: LookId; samples: number; scale: number; captionTop?: number };
 

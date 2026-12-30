@@ -95,10 +95,12 @@ const FLAME = () => new THREE.LatheGeometry([[0, 0], [0.16, 0.1], [0.23, 0.3], [
 const wishLight = (folded: number[], seed: number) => {
   const g = new THREE.Group(), p = monkeyPaw(folded, true, seed);
   g.add(solid(p.hide, hideMat()), solid(p.fur, furMat()));
-  p.tips.forEach(([x, y, z]) => g.add(place(new THREE.Mesh(FLAME(), glow("#ff9a3c", 4)), v(x, y + 0.025, z), [0, 0, 0], 0.17)));
+  p.tips.forEach(([x, y, z]) => { const f = new THREE.Mesh(FLAME(), glow("#ff9a3c", 4)); f.name = "flame"; g.add(place(f, v(x, y + 0.025, z), [0, 0, 0], 0.17)); });
   return g;
 };
 
+/** How far the tips of his fur drift, and when. Zero in the stills. */
+export const WIND = { amt: { value: 0 }, t: { value: 0 } };
 /** Hair that grows out of a surface: each strand is rooted on a mesh point and combed by `comb`. Neighbours lean together, so it clumps. */
 const grow = (geo: THREE.BufferGeometry, n: number, seed: number, w: number, comb: (p: THREE.Vector3, nrm: THREE.Vector3, r: number) => { dir: THREE.Vector3; len: number; tone?: number } | null) => {
   const lock = new THREE.ConeGeometry(w, 1, 3, 6), lp = lock.attributes.position; lock.translate(0, 0.48, 0);
@@ -111,7 +113,12 @@ const grow = (geo: THREE.BufferGeometry, n: number, seed: number, w: number, com
     const t = seeded(i, 6, seed) * 0.6 + 0.4 * n3(p.x * 3, p.y * 3, p.z * 3 + 5), l = h.len * (0.7 + 0.6 * seeded(i, 7, seed));
     out.push({ m: new THREE.Matrix4().compose(p.addScaledVector(nrm, -0.01), new THREE.Quaternion().setFromUnitVectors(up, dir), v(0.7 + 0.6 * h.len, l, 0.7 + 0.6 * h.len)), c: new THREE.Color().setHSL(0.06 + t * 0.02, 0.3, (0.012 + t * t * 0.11) * (h.tone ?? 1)) });
   }
-  return many(lock, matte("#ffffff", 0.7), out);
+  const hair = matte("#ffffff", 0.7);
+  hair.onBeforeCompile = (s) => {
+    s.uniforms.wAmt = WIND.amt; s.uniforms.wT = WIND.t;
+    s.vertexShader = "uniform float wAmt;uniform float wT;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvec3 wR = instanceMatrix[3].xyz; float wK = wAmt * position.y * position.y;\ntransformed.x += wK * (sin(wT * 1.9 + wR.x * 2.3 + wR.y * 1.7) + 0.4 * sin(wT * 4.3 + wR.y * 5.0));\ntransformed.z += wK * 0.7 * sin(wT * 1.5 + wR.y * 2.1 + wR.z * 3.0);");
+  };
+  const all = many(lock, hair, out); all.name = "hair"; return all;
 };
 
 /** His head: a living monkey. Flat nose, broad short muzzle, close-set forward eyes; the only human things are the ears and front teeth. */
@@ -171,7 +178,7 @@ const monkeyHead = (eye: number, dense: number) => {
   const em = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ec), color: new THREE.Color(eye, eye, eye), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }); em.map!.colorSpace = THREE.SRGBColorSpace;
   for (const s of [-1, 1]) {
     g.add(place(solid(new THREE.SphereGeometry(0.088, 32, 24), wet), v(s * 0.2, ey(s), 0.565)));
-    g.add(place(new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.12), em), v(s * 0.196, ey(s) - 0.004, 0.672)));
+    const iris = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.12), em); iris.name = "iris"; g.add(place(iris, v(s * 0.196, ey(s) - 0.004, 0.672)));
   }
   // gums, then a person's front teeth between an ape's fangs
   const ivory = matte("#ffffff", 0.45), gum = matte("#4a1512", 0.35); ivory.vertexColors = true; ivory.clearcoat = 0.3; gum.clearcoat = 0.6;
@@ -233,6 +240,7 @@ const axe = (haft: number, heat: number) => {
   }), iron("#6a625c", 0.42)));
   const hot = glow("#ff2606", heat);
   for (let i = 0; i < 9; i++) { const t = i / 8, x = 1.62 + 0.32 * Math.sin(t * 2.6) - 0.02 * i, y = 0.85 - t * 2.25; [1, -1].forEach((f) => g.add(place(new THREE.Mesh(mark(i, 0.045), hot), v(x, y, f * (th(x) + 0.004)), [0, 0, -0.1], 0.3))); }
+  g.children.slice(1).forEach((o) => { o.name = "axemark"; });
   const h = solid(new THREE.CylinderGeometry(0.17, 0.2, haft, 28, 40), wood("#4a2a17", [1, 5], 0.6)); h.position.y = -haft / 2 + 0.75; g.add(h);
   for (let i = 0; i < 7; i++) g.add(place(solid(new THREE.CylinderGeometry(0.235, 0.235, 0.2, 28), iron()), v(0, -1.1 - i * haft * 0.13, 0)));
   const charm = monkeyPaw([0, 1], false, 9), cm = hideMat(), cf = furMat();
@@ -273,7 +281,8 @@ const giant = (o: { axeAt: V3; axeRot: V3; grip: number; eye: number; heat: numb
   }
   const hm = hideMat(), fm = furMat(); hm.color.set("#a3928c"); fm.color.set("#75604e"); sets.forEach((l, i) => g.add(many(kinds[i].hide, hm, l), many(kinds[i].fur, fm, l)));
   g.add(solid(mergeGeometries(cord)!, cloth("#4a0a0c", 2, 0.75)));
-  const F = monkeyHead(o.eye, Math.round(o.dense * 0.75)); F.scale.setScalar(1.2); g.add(F);
+  const F = monkeyHead(o.eye, Math.round(o.dense * 0.75)); F.scale.setScalar(1.2);
+  const neck = new THREE.Group(); neck.name = "neck"; neck.position.set(0, -0.9, -0.45); F.position.set(0, 0.9, 0.45); neck.add(F); g.add(neck);
   // wish-lights stand along both shoulders
   const lit = [wishLight([], 11), wishLight([0], 12), wishLight([0, 1], 13), wishLight([0, 1, 2], 14)];
   for (let i = 0; i < 12; i++) {
@@ -353,10 +362,10 @@ const torch = (scene: THREE.Scene, at: THREE.Vector3, h: number, yaw: number, s:
   const g = new THREE.Group(), post = solid(new THREE.CylinderGeometry(0.075, 0.1, h, 14), wood("#4a2f1c", [1, 2], 0.85)); post.position.y = h / 2; g.add(post);
   const red = cloth("#8a0f14", 2, 0.6); for (let i = 0; i < 6; i++) g.add(place(solid(new THREE.TorusGeometry(0.115, 0.016, 8, 30), red), v(0, h - 0.02 + i * 0.032, 0), [Math.PI / 2 + 0.12 * (i % 2 ? 1 : -1), 0, 0]));
   g.add(place(wishLight(folded, 21), v(0, h + 0.36 * s, 0), [0, 0, 0], s)); scene.add(place(g, at, [0.02, yaw, 0.05]));
-  const k = new THREE.SpotLight("#ffb070", 26, 0, 0.32, 0.8, 2); k.position.copy(at).add(v(0.9, h + 1.9, 3.2)); k.target.position.copy(at).add(v(0, h + 0.6, 0)); scene.add(k, k.target);
+  const k = new THREE.SpotLight("#ffb070", 26, 0, 0.32, 0.8, 2); k.position.copy(at).add(v(0.9, h + 1.9, 3.2)); k.target.position.copy(at).add(v(0, h + 0.6, 0)); k.name = "torchlight"; scene.add(k, k.target);
 };
 const hero = (scene: THREE.Scene, at: THREE.Vector3, yaw: number, s: number, lift: number) => {
-  const a = adventurer("#3b3524", lift); scene.add(place(a, at, [0, yaw, 0], s)); a.updateMatrixWorld();
+  const a = adventurer("#3b3524", lift); a.name = "hero"; scene.add(place(a, at, [0, yaw, 0], s)); a.updateMatrixWorld();
   return a.localToWorld((a.userData.lamp as THREE.Vector3).clone());
 };
 
@@ -394,10 +403,13 @@ export const pawtakerClose = (): Look => {
   const b = base("#120605", 0.032, 44, v(-0.6, 2.0, 7.4), v(0.05, 2.95, -1), "#5a8a80", 0.5);
   const { scene } = b;
   jungle(scene, "#d0121a", "#ff5a1e", 0, false);
-  scene.add(place(giant({ axeAt: [-2.2, -2.2, 1.9], axeRot: [-0.05, -0.35, 0.16], grip: -3.4, eye: 2.4, heat: 2.4, dense: 38000 }), v(0.4, 4.3, -4.2), [0.24, -0.1, -0.05], 1.42));
+  const him = giant({ axeAt: [-2.2, -2.2, 1.9], axeRot: [-0.05, -0.35, 0.16], grip: -3.4, eye: 2.4, heat: 2.4, dense: 38000 }); him.name = "giant";
+  scene.add(place(him, v(0.4, 4.3, -4.2), [0.24, -0.1, -0.05], 1.42));
   torch(scene, v(-1.0, 0.08, 1.6), 0.6, 0.2, 1.0, [0]);
   const lamp = hero(scene, v(0.6, groundY(0.6, 0.0) + 0.01, 0.0), 0.1, 1.15, 1.4);
-  scene.add(place(fogCard("#7a2414", 20, 12, 0.7, 4), v(0, 4, -9)), place(fogCard("#3a2a20", 9, 2.4, 0.4, 5), v(0.3, 0.5, 0.0)), dust(130, v(0, 3, -0.6), v(5, 5, 4), "#ffb070", 0.006), place(stalker(), v(3.2, 0.2, -7), [0, -0.8, 0], 1.6));
+  const back = fogCard("#7a2414", 20, 12, 0.7, 4), low = fogCard("#3a2a20", 9, 2.4, 0.4, 5), motes = dust(130, v(0, 3, -0.6), v(5, 5, 4), "#ffb070", 0.006), lurker = stalker();
+  back.name = "fogBack"; low.name = "fogLow"; motes.name = "motes"; lurker.name = "lurker";
+  scene.add(place(back, v(0, 4, -9)), place(low, v(0.3, 0.5, 0.0)), motes, place(lurker, v(3.2, 0.2, -7), [0, -0.8, 0], 1.6));
   return {
     ...b, focus: v(0.2, 2.8, 0.2), aperture: 0.03, domeUp: 0.25,
     areas: [

@@ -14,6 +14,13 @@ Working notes, not a script. "Decided" came from the account owner. "Proposed" i
 - **Shots:** mix one where he fills the screen with wide ones that show the whole landscape.
 - **Comments** shape some of what happens.
 
+## Motion test (6 seconds, silent)
+Composition `PawtakerMotionTest`, code in `src/videos/pawtaker-motion-test/`. Four shots:
+1. 0 to 2 s: the hero walks in with the lantern; only two ember eyes show in the dark.
+2. 2 to 3.8 s: the candles on the paws catch one by one and reveal him.
+3. 3.8 to 4.7 s: close on his face. He blinks, tilts his head, and his eyes drop.
+4. 4.7 to 6 s: the lantern hand he is looking at. "He wants yours." Then his eyes come back up to the viewer.
+
 ## Saved for later worlds
 - The Drowned Jarl, The Hollow King, The Antler Saint, The Chained Smith
 

@@ -93,8 +93,11 @@ export const adventurer = (cloak: string, lift: number) => {
   }), co));
   for (const s of [-1, 1]) {
     const f = s * 0.085;
-    g.add(solid(net([-0.15, 0.0, -0.22], [0.15, 0.46, 0.22], 0.01, (x, y, z) => cap(x, y, z, [s * 0.05, 0.42, 0], [s * 0.062, 0.18, f * 0.7 - 0.012], 0.055, 0.044)), tr));
-    g.add(solid(net([-0.15, -0.02, -0.26], [0.15, 0.26, 0.22], 0.009, (x, y, z) => smax(smin(cap(x, y, z, [s * 0.062, 0.21, f * 0.75], [s * 0.064, 0.05, f], 0.05, 0.04), cap(x, y, z, [s * 0.064, 0.03, f + 0.01], [s * 0.068, 0.028, f - 0.075], 0.036, 0.034), 0.03), -y, 0.008)), lea));
+    const hip = new THREE.Group(), leg = new THREE.Group(), knee = new THREE.Group(), boot = new THREE.Group(), kz = f * 0.72; // so he can walk
+    hip.position.y = 0.42; leg.position.y = -0.42; knee.position.set(0, 0.2, kz); boot.position.set(0, -0.2, -kz); hip.name = s < 0 ? "hipL" : "hipR"; knee.name = s < 0 ? "kneeL" : "kneeR";
+    hip.add(leg); leg.add(knee); knee.add(boot); g.add(hip);
+    leg.add(solid(net([-0.15, 0.0, -0.22], [0.15, 0.46, 0.22], 0.01, (x, y, z) => cap(x, y, z, [s * 0.05, 0.42, 0], [s * 0.062, 0.18, f * 0.7 - 0.012], 0.055, 0.044)), tr));
+    boot.add(solid(net([-0.15, -0.02, -0.26], [0.15, 0.26, 0.22], 0.009, (x, y, z) => smax(smin(cap(x, y, z, [s * 0.062, 0.21, f * 0.75], [s * 0.064, 0.05, f], 0.05, 0.04), cap(x, y, z, [s * 0.064, 0.03, f + 0.01], [s * 0.068, 0.028, f - 0.075], 0.036, 0.034), 0.03), -y, 0.008)), lea));
   }
   const ball = (m: THREE.Material, s: V3, p: V3) => { const o = solid(new THREE.SphereGeometry(1, 28, 20), m); o.scale.set(...s); o.position.set(...p); g.add(o); };
   ball(skin, [0.06, 0.078, 0.07], [0, 0.915, -0.012]);
@@ -109,8 +112,9 @@ export const adventurer = (cloak: string, lift: number) => {
   const red = cloth("#c01018", 3, 0.9); red.side = THREE.DoubleSide;
   const wrap = solid(new THREE.TorusGeometry(0.066, 0.03, 20, 48), red); wrap.rotation.x = Math.PI / 2 + 0.14; wrap.scale.set(1.12, 1, 1.15); wrap.position.set(0, 0.826, 0.008); g.add(wrap);
   const tail = new THREE.PlaneGeometry(0.075, 0.42, 6, 40), tp = tail.attributes.position;
-  for (let i = 0; i < tp.count; i++) { const t = 0.5 - tp.getY(i) / 0.42, x = tp.getX(i); tp.setXYZ(i, 0.05 + x * (1 - 0.15 * t) + t * 0.3, 0.83 - t * 0.12 + 0.028 * Math.sin(t * 9) + x * 0.45 * t, 0.085 + t * 0.12 + 0.022 * Math.sin(t * 8 + x * 14)); }
-  tail.computeVertexNormals(); g.add(solid(tail, red));
+  const rest = Array.from({ length: tp.count }, (_, i) => [0.5 - tp.getY(i) / 0.42, tp.getX(i)]);
+  const wave = (w: number) => { rest.forEach(([t, x], i) => tp.setXYZ(i, 0.05 + x * (1 - 0.15 * t) + t * 0.3, 0.83 - t * 0.12 + 0.028 * Math.sin(t * 9 - w) + x * 0.45 * t, 0.085 + t * 0.12 + 0.022 * Math.sin(t * 8 + x * 14 - w * 1.3))); tp.needsUpdate = true; tail.computeVertexNormals(); };
+  wave(0); g.userData.wave = wave; g.add(solid(tail, red));
   // the badge sash: a medal for each giant beaten, bare rings for the ones still to come
   const bodyAt = (y: number) => 0.092 + ((0.74 - y) / 0.34) * 0.058;
   const sashPt = (t: number, lift: number) => { const y = 0.79 - t * 0.33, x = 0.085 - t * 0.2, r = bodyAt(Math.min(0.74, y)) + lift; return v(x, y, 0.78 * Math.sqrt(Math.max(0.0008, r * r - x * x)) + 0.012); };
@@ -128,7 +132,7 @@ export const adventurer = (cloak: string, lift: number) => {
   L.children.forEach((o) => { o.castShadow = false; });
   const fl = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), glow("#ffa040", 7)); fl.scale.set(0.017, 0.035, 0.017); fl.position.y = 0.045; L.add(fl);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.002, 8, 24), brass); ring.position.y = 0.147; L.add(ring);
-  L.position.set(wrist[0], wrist[1] - 0.18, wrist[2] - 0.015); g.add(L);
+  L.name = "lantern"; L.position.set(wrist[0], wrist[1] - 0.18, wrist[2] - 0.015); g.add(L);
   g.userData.lamp = v(L.position.x, L.position.y + 0.05, L.position.z);
   return g;
 };
@@ -211,7 +215,7 @@ export const jungle = (scene: THREE.Scene, blooms: string, eyes: string, trees =
   }
   // creatures: pairs of eyes, and stilt-legged things standing in the mist
   ([[-2.05, 1.1, -0.5, 0.034], [2.3, 0.95, -0.7, 0.03], [-1.75, 0.72, 1.7, 0.02], [2.75, 3.1, -3.2, 0.04], [-3.1, 4.3, -3.2, 0.04], [1.9, 0.6, 2.0, 0.016]] as const).forEach(([x, y, z, r], i) => {
-    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), glow(eyes, 3)); e.scale.y = 0.6; scene.add(place(e, v(x + s * r * 2, y + s * 0.01 * ((i % 3) - 1), z))); }
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), glow(eyes, 3)); e.scale.y = 0.6; e.name = "critter"; scene.add(place(e, v(x + s * r * 2, y + s * 0.01 * ((i % 3) - 1), z))); }
   });
 };
 export const stalker = () => solid(net([-0.8, -0.05, -0.8], [0.8, 2.9, 1.1], 0.03, (x, y, z) => {

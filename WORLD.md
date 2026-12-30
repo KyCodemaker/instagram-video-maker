@@ -7,7 +7,7 @@ Working notes, not a script. "Decided" came from the account owner. "Proposed" i
 - **Mr. Finch:** menacing. He is the first contract, the way into the fantasy world.
 - **Shape of the story:** the hero moves between worlds. Solving one puzzle leads to the next, and it ends with a final boss.
 - **Hero:** always wears the red scarf, plus a sash that gains a badge for each challenge beaten.
-- **First giant, the Paw-Taker:** as tall as a cliff, small ember eyes, carries a Norse-style axe, wears a cloak of monkey paws. Every paw was somebody's wish. He is a terrifying living monkey, gaunt and eerie rather than angry, very old and wise, as if he has outlived and outsmarted everyone who came before. His coat is uneven and patchy, tufts in some places and bare skin in others, never an even curtain, with nothing that reads as long eyebrows: flat nose, short muzzle (never a dog-like snout), low hairline and brow, human front teeth between fangs. He must look intelligent, never unaware: the fear is that he could beat you at your own game. Not a mask, not a bare skull, never cartoonish.
+- **First giant, the Paw-Taker:** as tall as a cliff, small ember eyes, carries a Norse-style axe, wears a cloak of monkey paws. Every paw was somebody's wish. **Look locked to the "pawtaker monkey close" still (style test 12).** He is a terrifying living monkey: small ember eyes, flat nose, short muzzle, human front teeth between fangs, a cloak of paws. Later tries at making him older, sparser or patchier lost the terror, so don't age him. He must still look intelligent, never unaware.
 - **Viking influence on him:** fur only. No chainmail and no iron helm.
 - **The paws:** dark skin, low thumb, curled fingers, furry wrists. Approved, keep as they are.
 - **His world:** foggy daytime in grey, blue and green. A misty island of rainforest canopy with wrecked longships in the bay. Not night, no fire.
@@ -18,7 +18,6 @@ Working notes, not a script. "Decided" came from the account owner. "Proposed" i
 - The Drowned Jarl, The Hollow King, The Antler Saint, The Chained Smith
 
 ## Proposed, not decided
-- The paws hang from old rope across his bare chest, like trophies, instead of being sewn into a cloak
 - On the island, strong red appears only on the scarf, the giant's eyes and small marks
 - Each raised finger on a paw is a wish left; a folded finger is a wish spent
 - Why the hero signs

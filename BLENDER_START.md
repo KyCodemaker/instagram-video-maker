@@ -6,8 +6,8 @@ Paste this into a new Claude Code session on this repository.
 I'm a complete beginner learning Blender. Be my patient tutor.
 
 First, get the branch claude/adoring-keller-gpsvi3 and read WORLD.md and
-MY_ACCOUNT.md on it. They describe my world: a misty, foggy island with
-rainforest, wrecked longships and an ancient monkey giant called the Paw-Taker.
+MY_ACCOUNT.md on it. They describe my world: a firelit jungle island at
+night, ruled by a terrifying monkey giant called the Paw-Taker.
 
 Goal: I make small props in Blender on my own computer, export them as .glb
 files, and you place them in my island scene

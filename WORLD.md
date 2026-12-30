@@ -3,14 +3,14 @@
 Working notes, not a script. "Decided" came from the account owner. "Proposed" is still open.
 
 ## Decided
-- **Look:** realistic, never cartoon. Finch's office is dark with candlelight reds; the island is pale fog.
+- **Look:** realistic, never cartoon. Finch's office is dark with candlelight reds; the island is a firelit jungle at night.
 - **Mr. Finch:** menacing. He is the first contract, the way into the fantasy world.
 - **Shape of the story:** the hero moves between worlds. Solving one puzzle leads to the next, and it ends with a final boss.
 - **Hero:** always wears the red scarf, plus a sash that gains a badge for each challenge beaten.
 - **First giant, the Paw-Taker:** as tall as a cliff, small ember eyes, carries a Norse-style axe, wears a cloak of monkey paws. Every paw was somebody's wish. **Look locked to the "pawtaker monkey close" still (style test 12).** He is a terrifying living monkey: small ember eyes, flat nose, short muzzle, human front teeth between fangs, a cloak of paws. Later tries at making him older, sparser or patchier lost the terror, so don't age him. He must still look intelligent, never unaware.
 - **Viking influence on him:** fur only. No chainmail and no iron helm.
 - **The paws:** dark skin, low thumb, curled fingers, furry wrists. Approved, keep as they are.
-- **His world:** foggy daytime in grey, blue and green. A misty island of rainforest canopy with wrecked longships in the bay. Not night, no fire.
+- **His world:** back to the firelit night of style test 12: dark jungle, ferns, red flowers, candle flames on raised paws. (The foggy grey, blue and green daytime version is kept in git at commit 7962e0e in case it returns.)
 - **Shots:** mix one where he fills the screen with wide ones that show the whole landscape.
 - **Comments** shape some of what happens.
 
@@ -18,7 +18,7 @@ Working notes, not a script. "Decided" came from the account owner. "Proposed" i
 - The Drowned Jarl, The Hollow King, The Antler Saint, The Chained Smith
 
 ## Proposed, not decided
-- On the island, strong red appears only on the scarf, the giant's eyes and small marks
+- Money and platform: reels first, then a small free browser game in Three.js, then a decision on a paid version
 - Each raised finger on a paw is a wish left; a folded finger is a wish spent
 - Why the hero signs
 - Who the final boss is

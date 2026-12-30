@@ -6,7 +6,7 @@ import {
   STARTER_REEL_DURATION,
 } from "./videos/starter-reel";
 import { StyleStill } from "./videos/finch-style-tests";
-import { MOTION_FRAMES, PawtakerMotionTest } from "./videos/pawtaker-motion-test";
+import { TEASER_FRAMES, PawtakerTeaser } from "./videos/pawtaker-teaser";
 
 // Register new compositions inside the "Instagram" folder.
 // Wrap every composition with withLayoutProbe so scripts/audit-frames.mjs can measure it.
@@ -22,13 +22,13 @@ export const RemotionRoot = () => {
         height={HEIGHT}
       />
       <Composition
-        id="PawtakerMotionTest"
-        component={withLayoutProbe(PawtakerMotionTest)}
-        durationInFrames={MOTION_FRAMES}
+        id="PawtakerTeaser"
+        component={withLayoutProbe(PawtakerTeaser)}
+        durationInFrames={TEASER_FRAMES}
         fps={FPS}
         width={WIDTH}
         height={HEIGHT}
-        defaultProps={{ samples: 8, scale: 1 }}
+        defaultProps={{ samples: 5, scale: 0.667 }}
       />
       <Folder name="Finch-style-tests">
         {(["lamplight", "institution", "candlelit", "inkblot", "pawtaker", "pawtaker-close", "bench"] as const).map((look) => (
